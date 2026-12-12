@@ -2,6 +2,7 @@
 
 import { Gamepad2, ImagePlus, Link2, Plus, Sparkles, Trash2 } from 'lucide-react';
 import SteamPicker from '@/components/wish/SteamPicker';
+import { PHONE_BANKS } from '@/lib/banks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Spinner from '@/components/ui/Spinner';
 import { cleanProductUrl, type ProductInfo } from '@/lib/product-parse';
@@ -249,6 +250,7 @@ export function ItemsEditor({
 
 export interface DraftPayout {
   kaspi: string;
+  banks: string[];
   card: string;
   holder: string;
   note: string;
@@ -256,6 +258,7 @@ export interface DraftPayout {
 
 export const draftPayout = (p?: Payout): DraftPayout => ({
   kaspi: p?.kaspi ?? '',
+  banks: p?.banks ?? [],
   card: p?.card ?? '',
   holder: p?.holder ?? '',
   note: p?.note ?? '',
@@ -284,6 +287,11 @@ export function PayoutFields({
   const errs = showErrors ? payoutErrors(value) : new Set<string>();
   const set = (k: keyof DraftPayout) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value });
 
+  const [otherOpen, setOtherOpen] = useState(Boolean(value.card || value.note));
+  const toggleBank = (id: string) =>
+    onChange({ ...value, banks: value.banks.includes(id) ? value.banks.filter((b) => b !== id) : [...value.banks, id] });
+  const other = otherOpen || Boolean(value.card || value.note) || errs.has('card');
+
   return (
     <fieldset className="space-y-4">
       <div>
@@ -309,22 +317,6 @@ export function PayoutFields({
           {errs.has('kaspi') && <p className="mt-1 text-xs font-semibold text-danger">{c.errPhone}</p>}
         </div>
         <div>
-          <label htmlFor="p-card" className="field-label">
-            {c.fCard}
-          </label>
-          <input
-            id="p-card"
-            inputMode="numeric"
-            autoComplete="off"
-            className={`input font-mono ${errs.has('card') ? 'input-error' : ''}`}
-            value={value.card}
-            maxLength={LIMITS.payoutMax}
-            placeholder={c.fCardPh}
-            onChange={set('card')}
-          />
-          {errs.has('card') && <p className="mt-1 text-xs font-semibold text-danger">{c.errCard}</p>}
-        </div>
-        <div>
           <label htmlFor="p-holder" className="field-label">
             <span>
               {c.fHolder} <span className="font-normal text-ink-3">· {t.common.optional}</span>
@@ -339,22 +331,75 @@ export function PayoutFields({
             onChange={set('holder')}
           />
         </div>
-        <div>
-          <label htmlFor="p-note" className="field-label">
-            <span>
-              {c.fNote} <span className="font-normal text-ink-3">· {t.common.optional}</span>
-            </span>
-          </label>
-          <input
-            id="p-note"
-            className="input"
-            value={value.note}
-            maxLength={LIMITS.noteMax}
-            placeholder={c.fNotePh}
-            onChange={set('note')}
-          />
-        </div>
       </div>
+
+      <div role="group" aria-label={c.banksLabel}>
+        <p className="mb-2 text-sm font-semibold">
+          {c.banksLabel} <span className="font-normal text-ink-3">· {t.common.optional}</span>
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {PHONE_BANKS.map((b) => {
+            const on = value.banks.includes(b.id);
+            return (
+              <button
+                key={b.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleBank(b.id)}
+                className={`rounded-full border px-3 py-1 text-sm font-semibold transition ${
+                  on ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink'
+                }`}
+              >
+                {b.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-1.5 text-xs text-ink-3">{c.banksHint}</p>
+      </div>
+
+      {other ? (
+        <div className="grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="p-card" className="field-label">
+              {c.fCard}
+            </label>
+            <input
+              id="p-card"
+              inputMode="numeric"
+              autoComplete="off"
+              className={`input font-mono ${errs.has('card') ? 'input-error' : ''}`}
+              value={value.card}
+              maxLength={LIMITS.payoutMax}
+              placeholder={c.fCardPh}
+              onChange={set('card')}
+            />
+            {errs.has('card') && <p className="mt-1 text-xs font-semibold text-danger">{c.errCard}</p>}
+          </div>
+          <div>
+            <label htmlFor="p-note" className="field-label">
+              {c.fNote}
+            </label>
+            <input
+              id="p-note"
+              className="input"
+              value={value.note}
+              maxLength={LIMITS.noteMax}
+              placeholder={c.fNotePh}
+              onChange={set('note')}
+            />
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOtherOpen(true)}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink"
+        >
+          <Plus className="h-4 w-4" />
+          {c.otherWays}
+        </button>
+      )}
       {errs.has('required') && <p className="text-sm font-semibold text-danger">{c.errPayout}</p>}
       <p className="text-xs text-ink-3">{c.payoutPublic}</p>
     </fieldset>
@@ -363,6 +408,7 @@ export function PayoutFields({
 
 export const payoutBody = (p: DraftPayout) => ({
   kaspi: p.kaspi.trim(),
+  banks: p.kaspi.trim() ? p.banks : [],
   card: p.card.trim(),
   holder: p.holder.trim(),
   note: p.note.trim(),

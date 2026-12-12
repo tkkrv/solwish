@@ -15,6 +15,7 @@ import { celebrate } from '@/lib/client/confetti';
 import { useLocationHref } from '@/lib/client/hooks';
 import { useToast } from '@/components/Toast';
 import CopyButton from '@/components/ui/CopyButton';
+import { bankLabel } from '@/lib/banks';
 import Spinner from '@/components/ui/Spinner';
 import type { Contribution, Wish } from '@/lib/types';
 
@@ -23,13 +24,26 @@ const TONES: Tone[] = ['warm', 'funny', 'formal', 'short'];
 type Step = 'form' | 'done';
 
 /** Строка реквизита с кнопкой «Копировать». */
-function PayRow({ icon: Icon, label, value, copy = true }: { icon: typeof Phone; label: string; value: string; copy?: boolean }) {
+function PayRow({
+  icon: Icon,
+  label,
+  value,
+  copy = true,
+  extra,
+}: {
+  icon: typeof Phone;
+  label: string;
+  value: string;
+  copy?: boolean;
+  extra?: React.ReactNode;
+}) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-line bg-canvas p-3">
       <Icon className="h-5 w-5 shrink-0 text-brand" />
       <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold text-ink-3">{label}</p>
         <p className="whitespace-pre-line break-words font-mono text-sm font-semibold sm:text-base">{value}</p>
+        {extra}
       </div>
       {copy && <CopyButton value={value.replace(/\s/g, '')} className="btn-secondary shrink-0 px-3 py-1.5 text-xs" />}
     </div>
@@ -312,7 +326,24 @@ export default function ContributePanel({
       <div className="mt-4">
         <p className="field-label">{amountValid ? fmt(g.step2Title, { amount: money(value) }) : g.howTo}</p>
         <div className="space-y-2">
-          {p.kaspi && <PayRow icon={Phone} label={g.kaspi} value={p.kaspi} />}
+          {p.kaspi && (
+            <PayRow
+              icon={Phone}
+              label={g.kaspi}
+              value={p.kaspi}
+              extra={
+                p.banks?.length ? (
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    {p.banks.map((b) => (
+                      <span key={b} className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-bold text-brand">
+                        {bankLabel(b)}
+                      </span>
+                    ))}
+                  </span>
+                ) : null
+              }
+            />
+          )}
           {p.card && <PayRow icon={CreditCard} label={g.card} value={p.card} />}
           {p.holder && <PayRow icon={UserRound} label={g.holder} value={p.holder} copy={false} />}
           {p.note && <PayRow icon={Info} label={g.note} value={p.note} copy={false} />}

@@ -32,7 +32,7 @@ export default function DemoPage() {
     ],
     closed: false,
     autoClosed: false,
-    payout: { kaspi: '+7 700 000 00 00', holder: `${d.wishFor} T.` },
+    payout: { kaspi: '+7 700 000 00 00', banks: ['kaspi', 'halyk', 'freedom'], holder: `${d.wishFor} T.` },
   };
 
   const gifts: Contribution[] = d.gifts.map((msg, i) => ({

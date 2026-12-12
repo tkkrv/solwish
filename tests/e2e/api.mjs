@@ -22,11 +22,12 @@ r = await j('/api/wishes', { method: 'POST', body: { title: 'Test', creatorName:
 ok(r.s === 400, 'bad phone rejected', r);
 
 r = await j('/api/wishes', { method: 'POST', body: { title: 'ДР Айнуры', creatorName: 'Айнура', currency: 'KZT', description: 'hi', eventDate: null,
-  payout: { kaspi: '8 (700) 123-45-67', card: '4400430012345678', holder: 'Aynura T', note: '' },
+  payout: { kaspi: '8 (700) 123-45-67', banks: ['kaspi', 'halyk', 'kaspi'], card: '4400430012345678', holder: 'Aynura T', note: '' },
   items: [{ title: 'Наушники', goal: 150000, url: 'https://kaspi.kz/shop/p/1' }, { title: 'Книга', goal: 10000, url: '' }] } }, a);
 ok(r.s === 201 || r.s === 200, 'create wish', r);
 const wish = r.d.wish; const id = wish?.id;
 ok(wish?.payout?.kaspi === '+7 700 123 45 67' && wish?.payout?.card === '4400 4300 1234 5678', 'payout normalized', wish?.payout);
+ok(JSON.stringify(wish?.payout?.banks) === '["kaspi","halyk"]', 'banks deduplicated', wish?.payout);
 ok(wish?.goal === 160000 && wish?.currency === 'KZT' && wish.items[0].url && !wish.items[1].url, 'goal/items', wish);
 ok(!('ownerId' in wish), 'ownerId not leaked on create', wish);
 
@@ -112,6 +113,12 @@ r = await j('/api/my/wishes', {}, b);
 ok(r.d.wishes.length === 0, 'other has none');
 r = await j('/api/my/wishes');
 ok(r.s === 401, 'my requires auth');
+
+// phone of another country, unknown bank rejected
+r = await j(`/api/wishes/${id}`, { method: 'PATCH', body: { payout: { kaspi: '+998 90 123 45 67', banks: ['bank-x'] } } }, a);
+ok(r.s === 400, 'unknown bank rejected', r);
+r = await j(`/api/wishes/${id}`, { method: 'PATCH', body: { payout: { kaspi: '+998 90 123 45 67' } } }, a);
+ok(r.s === 200 && r.d.wish.payout.kaspi === '+998901234567', 'international phone', r.d?.wish?.payout);
 
 // update: items keep ids, remove item, payout change
 r = await j(`/api/wishes/${id}`, { method: 'PATCH', body: { items: [{ id: 'i1', title: 'Наушники Pro', goal: 170000 }, { title: 'Цветы', goal: 5000, url: 'https://flowers.kz' }], payout: { note: 'Halyk по номеру' } } }, a);

@@ -1,4 +1,5 @@
 import 'server-only';
+import { PHONE_BANK_IDS } from '@/lib/banks';
 import { customAlphabet } from 'nanoid';
 import { getSupabase } from './supabase';
 import { DEFAULT_COVER } from '../covers';
@@ -46,6 +47,10 @@ function parsePayout(raw: unknown): Payout {
   const out: Payout = {};
   for (const k of ['kaspi', 'card', 'holder', 'note'] as const) {
     if (typeof p[k] === 'string' && p[k]) out[k] = p[k] as string;
+  }
+  if (Array.isArray(p.banks)) {
+    const banks = p.banks.filter((b): b is string => typeof b === 'string' && (PHONE_BANK_IDS as string[]).includes(b));
+    if (banks.length) out.banks = banks;
   }
   return out;
 }

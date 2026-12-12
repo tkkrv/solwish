@@ -12,7 +12,10 @@ export interface WishItem {
 
 /** Куда друзья переводят деньги. Всё необязательно, но хотя бы одно поле должно быть. */
 export interface Payout {
+  /** Номер телефона для перевода (поле называется kaspi по историческим причинам). */
   kaspi?: string;
+  /** Банки / СБП, через которые принимаются переводы по номеру. */
+  banks?: string[];
   card?: string;
   holder?: string;
   note?: string;

@@ -131,7 +131,7 @@ function CreateForm() {
         setEventDate(d.eventDate);
         setDescription(d.description);
         setCover(d.cover || DEFAULT_COVER);
-        setPayout(d.payout);
+        setPayout({ ...draftPayout(), ...d.payout, banks: Array.isArray(d.payout.banks) ? d.payout.banks : [] });
         setTemplate(d.template);
         setPending(Boolean(d.pending));
         if (d.eventDate || (d.description && !d.template)) setExtraOpen(true);

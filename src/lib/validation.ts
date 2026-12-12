@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PHONE_BANK_IDS, type PhoneBankId } from './banks';
 import { LIMITS } from './config';
 import { COVER_PRESETS } from './covers';
 import { CURRENCIES } from './types';
@@ -39,8 +40,15 @@ const itemSchema = z.object({
 /** Номер Kaspi: +7 и 10 цифр (пробелы, скобки и дефисы допускаются). */
 export function normalizePhone(v: string): string | null {
   const digits = v.replace(/\D/g, '');
-  const d = digits.length === 11 && (digits.startsWith('8') || digits.startsWith('7')) ? digits.slice(1) : digits;
-  return d.length === 10 ? `+7 ${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6, 8)} ${d.slice(8)}` : null;
+  const intl = v.trim().startsWith('+');
+  // Казахстан и Россия: +7 и 10 цифр (можно с 8 в начале или без кода).
+  if (!intl || digits.startsWith('7')) {
+    const d = digits.length === 11 && (digits.startsWith('8') || digits.startsWith('7')) ? digits.slice(1) : digits;
+    if (d.length === 10) return `+7 ${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6, 8)} ${d.slice(8)}`;
+    if (!intl) return null;
+  }
+  // Другие страны: +код страны и номер, всего 8–15 цифр.
+  return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
 }
 
 /** Номер карты: 16–19 цифр, показываем группами по 4. */
@@ -57,20 +65,22 @@ const text = (max: number) =>
     .optional()
     .transform((v) => v || undefined);
 
-/** Куда переводить. Хотя бы один способ: Kaspi, карта или текстовая инструкция. */
+/** Куда переводить. Хотя бы один способ: номер телефона, карта или текстовая инструкция. */
 export const payoutSchema = z
   .object({
     kaspi: text(LIMITS.payoutMax),
     card: text(LIMITS.payoutMax),
     holder: text(LIMITS.nameMax * 2),
     note: text(LIMITS.noteMax),
+    banks: z.array(z.enum(PHONE_BANK_IDS as [PhoneBankId, ...PhoneBankId[]])).max(PHONE_BANK_IDS.length).optional(),
   })
   .transform((p, ctx) => {
-    const out: { kaspi?: string; card?: string; holder?: string; note?: string } = {};
+    const out: { kaspi?: string; card?: string; holder?: string; note?: string; banks?: string[] } = {};
     if (p.kaspi) {
       const n = normalizePhone(p.kaspi);
       if (!n) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['kaspi'], message: 'invalid_phone' });
       else out.kaspi = n;
+      if (p.banks?.length) out.banks = [...new Set(p.banks)];
     }
     if (p.card) {
       const n = normalizeCard(p.card);

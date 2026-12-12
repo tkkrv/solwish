@@ -12,7 +12,7 @@ const B = 'http://localhost:3100', SH = (process.env.SHOTS || '/tmp/solwish-shot
   await p.getByPlaceholder('Например, Наушники').first().fill('Кроссовки');
   await p.getByLabel('Цена').first().fill('60000');
   await p.getByRole('button', { name: 'Удалить' }).nth(1).click();
-  await p.getByLabel('Номер Kaspi').fill('+7 701 000 11 22');
+  await p.getByLabel('Номер телефона').fill('+7 701 000 11 22');
   await p.getByRole('button', { name: 'Создать вишлист' }).last().click();
   await p.getByLabel('Почта').fill(`g${Date.now()}@test.kz`);
   await p.getByRole('button', { name: 'Получить код' }).click();

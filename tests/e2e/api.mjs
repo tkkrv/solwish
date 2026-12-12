@@ -74,10 +74,12 @@ r = await j(`/api/wishes/${id}/gifts`);
 ok(r.d.gifts.length === 2 && r.d.total === 25000 && r.d.pending === 0, 'summary after confirm', r.d);
 const anonPublic = r.d.gifts.find((g) => g.id === c2);
 ok(anonPublic.from === '' && anonPublic.anonymous, 'anon name hidden publicly', anonPublic);
+ok(r.d.amountsHidden && r.d.gifts.every((g) => g.amount === 0) && r.d.perItem.i1 === 20000, 'per-gift amounts hidden publicly', r.d);
 
 // card
 let res = await fetch(`${B}/card/${c1}`); let html = await res.text();
 ok(res.status === 200 && html.includes('С днём рождения!'), 'card page', res.status);
+ok(!/20[\s\u00a0\u202f]?000/.test(html), 'card hides amount');
 res = await fetch(`${B}/card/${c2}`); html = await res.text();
 ok(!html.includes('Секрет'), 'anon card hides name');
 res = await fetch(`${B}/card/${c1}/story`);

@@ -8,14 +8,17 @@ import { dateLocale } from '@/lib/client/format';
 import { formatMoney } from '@/lib/money';
 import type { Contribution, Wish } from '@/lib/types';
 
-/** Стена открыток: только подарки, подтверждённые получателем. */
+/** Стена открыток: только подарки, подтверждённые получателем. Суммы — только владельцу. */
 export default function GreetingWall({
   gifts,
   wish,
   demo = false,
+  amounts = null,
 }: {
   gifts: Contribution[] | null;
   wish: Wish;
+  /** Суммы видит только владелец вишлиста: id подарка → сумма. Остальным суммы не показываем. */
+  amounts?: Record<string, number> | null;
   /** На демо-странице открытки не настоящие — ссылки ведут к форме подарка. */
   demo?: boolean;
 }) {
@@ -54,7 +57,9 @@ export default function GreetingWall({
                     {fmt(t.wish.from, { name: g.anonymous ? t.wish.anonymousLabel : g.from || t.wish.anonymous })}
                     {g.groupSize ? <span className="font-normal text-ink-3"> · {fmt(t.wish.groupGift, { n: g.groupSize })}</span> : null}
                   </span>
-                  <span className="shrink-0 font-mono font-semibold text-mint">+{formatMoney(g.amount, g.currency, loc)}</span>
+                  {amounts?.[g.id] ? (
+                    <span className="shrink-0 font-mono font-semibold text-mint">+{formatMoney(amounts[g.id], g.currency, loc)}</span>
+                  ) : null}
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-3">
                   <span className="inline-flex min-w-0 items-center gap-1">

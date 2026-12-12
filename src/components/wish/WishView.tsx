@@ -79,7 +79,23 @@ export default function WishView({ wish, demoData }: { wish: Wish; demoData?: Da
     };
   }, [wish.id, userId, authFetch, demo]);
 
-  const progress = useMemo(() => computeProgress(wish, data?.gifts ?? []), [wish, data]);
+  const progress = useMemo(() => {
+    if (data?.amountsHidden) return { raised: data.total, goal: wish.goal, count: data.count, perItem: data.perItem ?? {} };
+    return computeProgress(wish, data?.gifts ?? []);
+  }, [wish, data]);
+
+  // Владелец видит на стене, кто сколько подарил; остальные — только открытки.
+  const [ownerAmounts, setOwnerAmounts] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    if (demo || !isOwner) return;
+    let alive = true;
+    fetchJson<{ contributions: Contribution[] }>(`/api/wishes/${wish.id}/contributions`, { cache: 'no-store' }, authFetch)
+      .then((d) => alive && setOwnerAmounts(Object.fromEntries(d.contributions.map((c) => [c.id, c.amount]))))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [wish.id, isOwner, authFetch, demo, tick]);
   const remaining = Math.max(wish.goal - progress.raised, 0);
 
   const onReserve = useCallback(
@@ -171,7 +187,7 @@ export default function WishView({ wish, demoData }: { wish: Wish; demoData?: Da
     }
   };
 
-  const wall = <GreetingWall gifts={data?.gifts ?? null} wish={wish} demo={demo} />;
+  const wall = <GreetingWall gifts={data?.gifts ?? null} wish={wish} demo={demo} amounts={ownerAmounts} />;
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[1fr_420px] lg:py-12">

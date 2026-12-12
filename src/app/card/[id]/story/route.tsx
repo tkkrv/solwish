@@ -4,7 +4,6 @@ import { getCard } from '@/lib/server/contributions';
 import { LogoBadge, ogFonts } from '@/lib/server/og';
 import { getSiteUrl } from '@/lib/server/site';
 import { dictionaries, LOCALE_COOKIE, resolveLocale } from '@/i18n';
-import { formatMoney } from '@/lib/money';
 
 const BACKGROUND = 'linear-gradient(160deg, #9945FF 0%, #7C3AED 45%, #14F195 100%)';
 
@@ -87,7 +86,6 @@ export async function GET(_req: Request, ctx: RouteContext<'/card/[id]/story'>) 
                 <div style={{ fontSize: 30, fontWeight: 700, color: '#8A93A3' }}>{t.card.from}</div>
                 <div style={{ fontSize: 48, fontWeight: 800, color: '#0B1220' }}>{from}</div>
               </div>
-              <div style={{ fontSize: 56, fontWeight: 800, color: '#0FA37F' }}>{`+${formatMoney(card.amount, card.currency)}`}</div>
             </div>
             <div style={{ fontSize: 30, fontWeight: 700, color: '#7C3AED' }}>{new URL(site).host}</div>
           </div>

@@ -71,7 +71,12 @@ export interface Contribution {
 /** Публичная сводка: подтверждённые подарки + число ожидающих подтверждения. */
 export interface ContributionsSummary {
   gifts: Contribution[];
+  /** Сумма подтверждённых подарков. */
   total: number;
+  /** Собрано по каждому подарку — для полосок прогресса (суммы отдельных людей наружу не отдаём). */
+  perItem?: Record<string, number>;
+  /** В публичном ответе суммы отдельных подарков скрыты (amount = 0). */
+  amountsHidden?: boolean;
   count: number;
   pending: number;
 }

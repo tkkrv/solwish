@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { BadgeCheck, Clock, Gift, ImageDown } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
-import { formatMoney } from '@/lib/money';
 import { dateLocale } from '@/lib/client/format';
 import { useLocationHref } from '@/lib/client/hooks';
 import ShareRow from '@/components/ui/ShareRow';
@@ -55,10 +54,6 @@ export default function CardView({ card, wish }: { card: Contribution; wish: Wis
               {card.groupSize ? <dd className="text-xs text-ink-3">{fmt(t.wish.groupGift, { n: card.groupSize })}</dd> : null}
             </div>
             <div className="text-right">
-              <dt className="text-ink-3">{c.amount}</dt>
-              <dd className="font-mono font-semibold text-mint">+{formatMoney(card.amount, card.currency, loc)}</dd>
-            </div>
-            <div className="col-span-2">
               <dt className="text-ink-3">{c.date}</dt>
               <dd className="font-semibold">{date}</dd>
             </div>

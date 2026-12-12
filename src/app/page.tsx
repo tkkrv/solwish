@@ -223,11 +223,11 @@ export default function HomePage() {
           <div className="card flex flex-col gap-5 p-6 sm:p-8">
             <div className="flex items-center gap-4">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-sol-gradient text-xl font-extrabold text-white">
-                {t.about.founderName.slice(0, 1)}
+                S
               </div>
               <div>
-                <p className="text-lg font-bold">{t.about.founderName}</p>
-                <p className="text-sm text-ink-3">{t.about.founderRole} · SolWish</p>
+                <p className="text-lg font-bold">{t.about.contactTitle}</p>
+                <p className="text-sm text-ink-3">{t.about.contactHint}</p>
               </div>
             </div>
             <div className="space-y-3 text-sm">

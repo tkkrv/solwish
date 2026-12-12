@@ -1,17 +1,17 @@
-'use client';
+"use client";
 
-import { ImagePlus, Link2, Plus, Sparkles, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import Spinner from '@/components/ui/Spinner';
-import { cleanProductUrl, type ProductInfo } from '@/lib/product-parse';
-import { useLanguage } from '@/i18n/LanguageProvider';
-import { fmt } from '@/i18n';
-import { LIMITS } from '@/lib/config';
-import { COVER_PRESETS } from '@/lib/covers';
-import { CURRENCY_SYMBOL, formatMoney } from '@/lib/money';
-import { dateLocale } from '@/lib/client/format';
-import { normalizeCard, normalizePhone } from '@/lib/validation';
-import { CURRENCIES, type Currency, type Payout } from '@/lib/types';
+import { ImagePlus, Link2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Spinner from "@/components/ui/Spinner";
+import { cleanProductUrl, type ProductInfo } from "@/lib/product-parse";
+import { useLanguage } from "@/i18n/LanguageProvider";
+import { fmt } from "@/i18n";
+import { LIMITS } from "@/lib/config";
+import { COVER_PRESETS } from "@/lib/covers";
+import { CURRENCY_SYMBOL, formatMoney } from "@/lib/money";
+import { dateLocale } from "@/lib/client/format";
+import { normalizeCard, normalizePhone } from "@/lib/validation";
+import { CURRENCIES, type Currency, type Payout } from "@/lib/types";
 
 /** Общие части формы создания и управления вишлистом. */
 
@@ -23,26 +23,55 @@ export interface DraftItem {
   url: string;
 }
 
-type LookupState = { status: 'idle' | 'loading' | 'ok' | 'title' | 'currency' | 'fail'; currency?: string };
+type LookupState = {
+  status:
+    | "idle"
+    | "loading"
+    | "ok"
+    | "title"
+    | "urlTitle"
+    | "currency"
+    | "fail";
+  currency?: string;
+};
 
-export const emptyItem = (): DraftItem => ({ key: `n${Date.now()}${Math.random().toString(36).slice(2, 6)}`, title: '', goal: '', url: '' });
+export const emptyItem = (): DraftItem => ({
+  key: `n${Date.now()}${Math.random().toString(36).slice(2, 6)}`,
+  title: "",
+  goal: "",
+  url: "",
+});
 
-export const itemsTotal = (items: DraftItem[]) => items.reduce((s, i) => s + (Number(i.goal) > 0 ? Number(i.goal) : 0), 0);
+export const itemsTotal = (items: DraftItem[]) =>
+  items.reduce((s, i) => s + (Number(i.goal) > 0 ? Number(i.goal) : 0), 0);
 
 const URL_RE = /^https?:\/\/\S+$/i;
-export const itemInvalid = (i: DraftItem) => !i.title.trim() || !(Number(i.goal) > 0) || (i.url.trim() !== '' && !URL_RE.test(i.url.trim()));
+export const itemInvalid = (i: DraftItem) =>
+  !i.title.trim() ||
+  !(Number(i.goal) > 0) ||
+  (i.url.trim() !== "" && !URL_RE.test(i.url.trim()));
 
-export function CurrencySelect({ value, onChange }: { value: Currency; onChange: (c: Currency) => void }) {
+export function CurrencySelect({
+  value,
+  onChange,
+}: {
+  value: Currency;
+  onChange: (c: Currency) => void;
+}) {
   const { t } = useLanguage();
   return (
-    <div role="group" aria-label={t.create.fCurrency} className="flex rounded-xl bg-canvas p-0.5">
+    <div
+      role="group"
+      aria-label={t.create.fCurrency}
+      className="flex rounded-xl bg-canvas p-0.5"
+    >
       {CURRENCIES.map((c) => (
         <button
           key={c}
           type="button"
           aria-pressed={value === c}
           onClick={() => onChange(c)}
-          className={`rounded-[10px] px-3 py-1.5 text-xs font-semibold transition ${value === c ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'}`}
+          className={`rounded-[10px] px-3 py-1.5 text-xs font-semibold transition ${value === c ? "bg-surface text-ink shadow-sm" : "text-ink-2"}`}
         >
           {CURRENCY_SYMBOL[c]} {c}
         </button>
@@ -65,7 +94,8 @@ export function ItemsEditor({
   const { t, locale } = useLanguage();
   const c = t.create;
   const total = itemsTotal(items);
-  const update = (key: string, patch: Partial<DraftItem>) => setItems((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+  const update = (key: string, patch: Partial<DraftItem>) =>
+    setItems((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x)));
 
   const [lookup, setLookup] = useState<Record<string, LookupState>>({});
   const asked = useRef<Record<string, string>>({});
@@ -80,40 +110,58 @@ export function ItemsEditor({
     async (key: string, url: string) => {
       if (!URL_RE.test(url) || asked.current[key] === url) return;
       asked.current[key] = url;
-      setLookup((s) => ({ ...s, [key]: { status: 'loading' } }));
+      setLookup((s) => ({ ...s, [key]: { status: "loading" } }));
       try {
-        const res = await fetch(`/api/product?url=${encodeURIComponent(url)}&currency=${currency}`);
+        const res = await fetch(
+          `/api/product?url=${encodeURIComponent(url)}&currency=${currency}`,
+        );
         if (!res.ok) throw new Error(String(res.status));
         const { product } = (await res.json()) as { product: ProductInfo };
         if (asked.current[key] !== url) return;
-        const priceFits = Boolean(product.price) && (!product.currency || product.currency === currency);
+        const priceFits =
+          Boolean(product.price) &&
+          (!product.currency || product.currency === currency);
         const cur = itemsRef.current.find((x) => x.key === key);
         const patch: Partial<DraftItem> = {};
-        if (cur && !cur.title.trim() && product.title) patch.title = product.title.slice(0, LIMITS.itemTitleMax);
-        if (cur && !cur.goal && priceFits) patch.goal = String(Math.round(product.price!));
+        if (cur && !cur.title.trim() && product.title)
+          patch.title = product.title.slice(0, LIMITS.itemTitleMax);
+        if (cur && !cur.goal && priceFits)
+          patch.goal = String(Math.round(product.price!));
         setItems((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x)));
         setLookup((s) => ({
           ...s,
           [key]: {
-            status: priceFits ? 'ok' : product.price && !priceFits ? 'currency' : product.title ? 'title' : 'fail',
+            status: priceFits
+              ? "ok"
+              : product.price && !priceFits
+                ? "currency"
+                : product.title
+                  ? product.source === "url"
+                    ? "urlTitle"
+                    : "title"
+                  : "fail",
             currency: product.currency ?? undefined,
           },
         }));
       } catch {
-        if (asked.current[key] === url) setLookup((s) => ({ ...s, [key]: { status: 'fail' } }));
+        if (asked.current[key] === url)
+          setLookup((s) => ({ ...s, [key]: { status: "fail" } }));
       }
     },
-    [currency, setItems]
+    [currency, setItems],
   );
 
   const onUrl = (key: string, typed: string) => {
     // «kaspi.kz/shop/…» без https:// и рекламные метки (utm, gclid) — приводим в порядок сразу.
-    const url = typed.length - (items.find((x) => x.key === key)?.url.length ?? 0) > 8 ? cleanProductUrl(typed) : typed;
+    const url =
+      typed.length - (items.find((x) => x.key === key)?.url.length ?? 0) > 8
+        ? cleanProductUrl(typed)
+        : typed;
     update(key, { url });
     clearTimeout(timers.current[key]);
     const v = cleanProductUrl(url);
     if (!URL_RE.test(v)) {
-      setLookup((s) => ({ ...s, [key]: { status: 'idle' } }));
+      setLookup((s) => ({ ...s, [key]: { status: "idle" } }));
       return;
     }
     timers.current[key] = setTimeout(() => {
@@ -126,12 +174,15 @@ export function ItemsEditor({
     <div className="space-y-3">
       {items.map((it, idx) => {
         const bad = showErrors && itemInvalid(it);
-        const lk = lookup[it.key]?.status ?? 'idle';
+        const lk = lookup[it.key]?.status ?? "idle";
         return (
-          <div key={it.key} className={`space-y-2 rounded-2xl border p-3 ${bad ? 'border-danger/40' : 'border-line'}`}>
+          <div
+            key={it.key}
+            className={`space-y-2 rounded-2xl border p-3 ${bad ? "border-danger/40" : "border-line"}`}
+          >
             <div>
               <div className="relative">
-                {lk === 'loading' ? (
+                {lk === "loading" ? (
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand">
                     <Spinner />
                   </span>
@@ -142,30 +193,36 @@ export function ItemsEditor({
                   aria-label={c.itemUrl}
                   type="url"
                   inputMode="url"
-                  className={`input py-2 pl-9 text-sm ${bad && it.url.trim() && !URL_RE.test(it.url.trim()) ? 'input-error' : ''}`}
+                  className={`input py-2 pl-9 text-sm ${bad && it.url.trim() && !URL_RE.test(it.url.trim()) ? "input-error" : ""}`}
                   value={it.url}
                   maxLength={LIMITS.urlMax}
                   placeholder={c.itemUrlAuto}
                   onChange={(e) => onUrl(it.key, e.target.value)}
                 />
               </div>
-              {lk !== 'idle' && lk !== 'loading' && (
-                <p className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${lk === 'ok' ? 'text-mint' : 'text-ink-3'}`}>
-                  {lk === 'ok' && <Sparkles className="h-3.5 w-3.5" />}
-                  {lk === 'ok'
+              {lk !== "idle" && lk !== "loading" && (
+                <p
+                  className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${lk === "ok" ? "text-mint" : "text-ink-3"}`}
+                >
+                  {lk === "ok" && <Sparkles className="h-3.5 w-3.5" />}
+                  {lk === "ok"
                     ? c.autoOk
-                    : lk === 'title'
-                      ? c.autoTitleOnly
-                      : lk === 'currency'
-                        ? fmt(c.autoCurrency, { currency: lookup[it.key]?.currency ?? '' })
-                        : c.autoFail}
+                    : lk === "urlTitle"
+                      ? c.autoFromUrl
+                      : lk === "title"
+                        ? c.autoTitleOnly
+                        : lk === "currency"
+                          ? fmt(c.autoCurrency, {
+                              currency: lookup[it.key]?.currency ?? "",
+                            })
+                          : c.autoFail}
                 </p>
               )}
             </div>
             <div className="flex gap-2">
               <input
                 aria-label={`${c.itemTitlePh} ${idx + 1}`}
-                className={`input flex-1 ${bad && !it.title.trim() ? 'input-error' : ''}`}
+                className={`input flex-1 ${bad && !it.title.trim() ? "input-error" : ""}`}
                 value={it.title}
                 maxLength={LIMITS.itemTitleMax}
                 placeholder={c.itemTitlePh}
@@ -178,7 +235,7 @@ export function ItemsEditor({
                   inputMode="decimal"
                   step="any"
                   min={0}
-                  className={`input pr-8 font-mono ${bad && !(Number(it.goal) > 0) ? 'input-error' : ''}`}
+                  className={`input pr-8 font-mono ${bad && !(Number(it.goal) > 0) ? "input-error" : ""}`}
                   value={it.goal}
                   placeholder={c.itemPrice}
                   onChange={(e) => update(it.key, { goal: e.target.value })}
@@ -191,7 +248,9 @@ export function ItemsEditor({
                 type="button"
                 aria-label={c.removeItem}
                 disabled={items.length <= 1}
-                onClick={() => setItems((l) => l.filter((x) => x.key !== it.key))}
+                onClick={() =>
+                  setItems((l) => l.filter((x) => x.key !== it.key))
+                }
                 className="btn-ghost px-2.5"
               >
                 <Trash2 className="h-4 w-4" />
@@ -210,7 +269,13 @@ export function ItemsEditor({
           {c.addItem}
         </button>
       )}
-      {total > 0 && <p className="text-sm font-semibold">{fmt(c.total, { total: formatMoney(total, currency, dateLocale(locale)) })}</p>}
+      {total > 0 && (
+        <p className="text-sm font-semibold">
+          {fmt(c.total, {
+            total: formatMoney(total, currency, dateLocale(locale)),
+          })}
+        </p>
+      )}
     </div>
   );
 }
@@ -223,18 +288,20 @@ export interface DraftPayout {
 }
 
 export const draftPayout = (p?: Payout): DraftPayout => ({
-  kaspi: p?.kaspi ?? '',
-  card: p?.card ?? '',
-  holder: p?.holder ?? '',
-  note: p?.note ?? '',
+  kaspi: p?.kaspi ?? "",
+  card: p?.card ?? "",
+  holder: p?.holder ?? "",
+  note: p?.note ?? "",
 });
 
 /** Ошибки реквизитов: те же правила, что на сервере (validation.payoutSchema). */
-export function payoutErrors(p: DraftPayout): Set<'kaspi' | 'card' | 'required'> {
-  const bad = new Set<'kaspi' | 'card' | 'required'>();
-  if (p.kaspi.trim() && !normalizePhone(p.kaspi)) bad.add('kaspi');
-  if (p.card.trim() && !normalizeCard(p.card)) bad.add('card');
-  if (!p.kaspi.trim() && !p.card.trim() && !p.note.trim()) bad.add('required');
+export function payoutErrors(
+  p: DraftPayout,
+): Set<"kaspi" | "card" | "required"> {
+  const bad = new Set<"kaspi" | "card" | "required">();
+  if (p.kaspi.trim() && !normalizePhone(p.kaspi)) bad.add("kaspi");
+  if (p.card.trim() && !normalizeCard(p.card)) bad.add("card");
+  if (!p.kaspi.trim() && !p.card.trim() && !p.note.trim()) bad.add("required");
   return bad;
 }
 
@@ -250,7 +317,9 @@ export function PayoutFields({
   const { t } = useLanguage();
   const c = t.create;
   const errs = showErrors ? payoutErrors(value) : new Set<string>();
-  const set = (k: keyof DraftPayout) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value });
+  const set =
+    (k: keyof DraftPayout) => (e: React.ChangeEvent<HTMLInputElement>) =>
+      onChange({ ...value, [k]: e.target.value });
 
   return (
     <fieldset className="space-y-4">
@@ -268,13 +337,17 @@ export function PayoutFields({
             type="tel"
             inputMode="tel"
             autoComplete="off"
-            className={`input font-mono ${errs.has('kaspi') || errs.has('required') ? 'input-error' : ''}`}
+            className={`input font-mono ${errs.has("kaspi") || errs.has("required") ? "input-error" : ""}`}
             value={value.kaspi}
             maxLength={LIMITS.payoutMax}
             placeholder={c.fKaspiPh}
-            onChange={set('kaspi')}
+            onChange={set("kaspi")}
           />
-          {errs.has('kaspi') && <p className="mt-1 text-xs font-semibold text-danger">{c.errPhone}</p>}
+          {errs.has("kaspi") && (
+            <p className="mt-1 text-xs font-semibold text-danger">
+              {c.errPhone}
+            </p>
+          )}
         </div>
         <div>
           <label htmlFor="p-card" className="field-label">
@@ -284,18 +357,25 @@ export function PayoutFields({
             id="p-card"
             inputMode="numeric"
             autoComplete="off"
-            className={`input font-mono ${errs.has('card') ? 'input-error' : ''}`}
+            className={`input font-mono ${errs.has("card") ? "input-error" : ""}`}
             value={value.card}
             maxLength={LIMITS.payoutMax}
             placeholder={c.fCardPh}
-            onChange={set('card')}
+            onChange={set("card")}
           />
-          {errs.has('card') && <p className="mt-1 text-xs font-semibold text-danger">{c.errCard}</p>}
+          {errs.has("card") && (
+            <p className="mt-1 text-xs font-semibold text-danger">
+              {c.errCard}
+            </p>
+          )}
         </div>
         <div>
           <label htmlFor="p-holder" className="field-label">
             <span>
-              {c.fHolder} <span className="font-normal text-ink-3">· {t.common.optional}</span>
+              {c.fHolder}{" "}
+              <span className="font-normal text-ink-3">
+                · {t.common.optional}
+              </span>
             </span>
           </label>
           <input
@@ -304,13 +384,16 @@ export function PayoutFields({
             value={value.holder}
             maxLength={LIMITS.nameMax * 2}
             placeholder={c.fHolderPh}
-            onChange={set('holder')}
+            onChange={set("holder")}
           />
         </div>
         <div>
           <label htmlFor="p-note" className="field-label">
             <span>
-              {c.fNote} <span className="font-normal text-ink-3">· {t.common.optional}</span>
+              {c.fNote}{" "}
+              <span className="font-normal text-ink-3">
+                · {t.common.optional}
+              </span>
             </span>
           </label>
           <input
@@ -319,11 +402,13 @@ export function PayoutFields({
             value={value.note}
             maxLength={LIMITS.noteMax}
             placeholder={c.fNotePh}
-            onChange={set('note')}
+            onChange={set("note")}
           />
         </div>
       </div>
-      {errs.has('required') && <p className="text-sm font-semibold text-danger">{c.errPayout}</p>}
+      {errs.has("required") && (
+        <p className="text-sm font-semibold text-danger">{c.errPayout}</p>
+      )}
       <p className="text-xs text-ink-3">{c.payoutPublic}</p>
     </fieldset>
   );
@@ -336,7 +421,15 @@ export const payoutBody = (p: DraftPayout) => ({
   note: p.note.trim(),
 });
 
-export function CoverPicker({ value, onChange, showError }: { value: string; onChange: (v: string) => void; showError: boolean }) {
+export function CoverPicker({
+  value,
+  onChange,
+  showError,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  showError: boolean;
+}) {
   const { t } = useLanguage();
   const c = t.create;
   const isPreset = COVER_PRESETS.some((p) => value.endsWith(p.path));
@@ -358,10 +451,16 @@ export function CoverPicker({ value, onChange, showError }: { value: string; onC
                 onChange(p.path);
               }}
               className={`overflow-hidden rounded-xl border-2 transition ${
-                active ? 'border-brand ring-4 ring-brand-soft' : 'border-transparent hover:border-line-strong'
+                active
+                  ? "border-brand ring-4 ring-brand-soft"
+                  : "border-transparent hover:border-line-strong"
               }`}
             >
-              <img src={p.path} alt="" className="aspect-square w-full object-cover" />
+              <img
+                src={p.path}
+                alt=""
+                className="aspect-square w-full object-cover"
+              />
             </button>
           );
         })}
@@ -378,8 +477,8 @@ export function CoverPicker({ value, onChange, showError }: { value: string; onC
         <div className="mt-2">
           <input
             type="url"
-            className={`input ${showError ? 'input-error' : ''}`}
-            value={isPreset ? '' : value}
+            className={`input ${showError ? "input-error" : ""}`}
+            value={isPreset ? "" : value}
             placeholder={c.coverCustomPh}
             onChange={(e) => onChange(e.target.value.trim())}
           />

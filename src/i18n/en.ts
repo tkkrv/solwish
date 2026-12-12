@@ -137,6 +137,7 @@ export const en = {
     itemUrlPh: 'https://kaspi.kz/shop/…',
     itemUrlAuto: 'Paste a link to the item — we will fill in the name and price',
     autoOk: 'Name and price filled in from the store — check them',
+    autoFromUrl: 'The store did not let us read the page — the name comes from the link, enter the price yourself',
     autoTitleOnly: 'Name found, the store did not show the price — enter it yourself',
     autoCurrency: 'The store shows the price in {currency} — enter it in the wishlist currency',
     autoFail: 'Could not read the store page — enter the name and price yourself',

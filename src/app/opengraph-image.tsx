@@ -29,7 +29,7 @@ export default async function Image() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 14, fontSize: 24, fontWeight: 700, color: '#4B5567' }}>
-          <span>Kaspi · card · any bank</span>
+          <span>Phone · card · any bank</span>
           <span>·</span>
           <span>Greeting cards</span>
           <span>·</span>

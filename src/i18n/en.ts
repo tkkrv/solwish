@@ -66,7 +66,7 @@ export const en = {
     titleA: 'Flowers fade.',
     titleB: 'SolWish stays.',
     subtitle:
-      'A wishlist you share with one link. Friends pick a gift or chip in by transfer straight to you — Kaspi, card, anything — and leave a greeting card that stays with you.',
+      'A wishlist you share with one link. Friends pick a gift or chip in by transfer straight to you — by phone number or to a card — and leave a greeting card that stays with you.',
     ctaWish: 'Create a wishlist',
     note: 'Free · Money goes straight to you · AI greeting helper',
     howTitle: 'How it works',

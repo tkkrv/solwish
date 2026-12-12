@@ -273,11 +273,13 @@ export default function ContributePanel({
           </label>
           <select id="gift-item" className="input" value={itemId} onChange={(e) => onItemChange(e.target.value)}>
             <option value="">{g.anyItem}</option>
-            {wish.items.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.title} · {money(i.goal)}
-              </option>
-            ))}
+            {wish.items
+              .filter((i) => i.id === itemId || !(i.goal > 0 && (perItem[i.id] ?? 0) >= i.goal))
+              .map((i) => (
+                <option key={i.id} value={i.id}>
+                  {i.title} · {money(i.goal)}
+                </option>
+              ))}
           </select>
         </div>
       )}
@@ -324,7 +326,10 @@ export default function ContributePanel({
       </fieldset>
 
       <div className="mt-4">
-        <p className="field-label">{amountValid ? fmt(g.step2Title, { amount: money(value) }) : g.howTo}</p>
+        <div className="field-label">
+          <span>{amountValid ? fmt(g.step2Title, { amount: money(value) }) : g.howTo}</span>
+          {amountValid && <CopyButton value={String(value)} label={g.copyAmount} className="btn-ghost px-2 py-1 text-xs" />}
+        </div>
         <div className="space-y-2">
           {p.kaspi && (
             <PayRow

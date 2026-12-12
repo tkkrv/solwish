@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { BookmarkCheck, ExternalLink, Gift, HandCoins, ShoppingBag, X } from 'lucide-react';
+import { BookmarkCheck, CircleCheck, ExternalLink, Gift, HandCoins, ShoppingBag, X } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
 import { LIMITS } from '@/lib/config';
@@ -70,6 +70,8 @@ export default function ItemList({
           const res = reservations.find((r) => r.itemId === it.id);
           const mine = Boolean(res && myTokens[it.id]);
           const host = it.url ? hostOf(it.url) : '';
+          // На подарок уже собрали всю сумму — больше не предлагаем дарить, чтобы не переводили лишнее.
+          const funded = it.goal > 0 && raised >= it.goal;
           return (
             <li key={it.id} className={`rounded-2xl border p-3.5 ${res ? 'border-line bg-canvas' : 'border-line'}`}>
               <div className="flex items-start justify-between gap-3">
@@ -100,7 +102,12 @@ export default function ItemList({
               )}
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {res ? (
+                {funded && !res ? (
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-mint">
+                    <CircleCheck className="h-4 w-4" />
+                    {w.funded}
+                  </span>
+                ) : res ? (
                   <>
                     <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold text-mint">
                       <BookmarkCheck className="h-4 w-4 shrink-0" />

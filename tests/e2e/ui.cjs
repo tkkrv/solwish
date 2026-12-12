@@ -89,6 +89,7 @@ const SH = (process.env.SHOTS || '/tmp/solwish-shots') + '/';
   await f.screenshot({ path: SH + 'give-done.png' });
   await f.reload();
   await f.getByText(/Ждут подтверждения: 1/).waitFor();
+  await f.getByText(/Ждёт подтверждения — /).waitFor(); // друг видит свой перевод после перезагрузки
   await f.getByText('Это дарите вы').waitFor(); // token persisted
 
   step('product lookup refuses local addresses');
@@ -104,12 +105,17 @@ const SH = (process.env.SHOTS || '/tmp/solwish-shots') + '/';
 
   step('friend sees card');
   await f.goto(`${B}/w/${id}`);
+  await f.getByText('Подтверждён — спасибо!').waitFor();
   const cardLink = f.locator('a[href^="/card/"]:visible', { hasText: 'Счастья вам и любви!' });
   await cardLink.waitFor();
   await cardLink.click();
   await f.waitForURL(/\/card\//);
   await f.getByText('Подарок подтверждён получателем').waitFor();
   await f.screenshot({ path: SH + 'card.png', fullPage: true });
+
+  step('owner banner on own wishlist');
+  await page.goto(`${B}/w/${id}`);
+  await page.getByText('Это ваш вишлист — так его видят друзья').waitFor();
 
   step('my page');
   await page.goto(`${B}/my`);

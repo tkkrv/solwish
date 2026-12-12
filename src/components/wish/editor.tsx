@@ -190,16 +190,17 @@ export function ItemsEditor({
                 </p>
               )}
             </div>
-            <div className="flex gap-2">
+            {/* На телефоне название на всю ширину, цена — строкой ниже. */}
+            <div className="flex flex-wrap gap-2 sm:flex-nowrap">
               <input
                 aria-label={`${c.itemTitlePh} ${idx + 1}`}
-                className={`input flex-1 ${bad && !it.title.trim() ? 'input-error' : ''}`}
+                className={`input min-w-0 basis-full sm:basis-0 sm:flex-1 ${bad && !it.title.trim() ? 'input-error' : ''}`}
                 value={it.title}
                 maxLength={LIMITS.itemTitleMax}
                 placeholder={c.itemTitlePh}
                 onChange={(e) => update(it.key, { title: e.target.value })}
               />
-              <div className="relative w-32 shrink-0 sm:w-36">
+              <div className="relative min-w-0 flex-1 sm:w-36 sm:flex-none">
                 <input
                   aria-label={c.itemPrice}
                   type="number"

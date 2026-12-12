@@ -527,7 +527,8 @@ function CreateForm() {
       </div>
 
       {/* Живое превью */}
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      {/* Предпросмотр рядом с формой; на телефоне он оказался бы под кнопкой «Создать» — там он не нужен. */}
+      <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
         <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-ink-3">{c.preview}</p>
         <WishSummary
           title={title.trim() || c.previewTitle}

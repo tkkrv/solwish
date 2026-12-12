@@ -71,6 +71,8 @@ export function ItemsEditor({
 
   const [lookup, setLookup] = useState<Record<string, LookupState>>({});
   const asked = useRef<Record<string, string>>({});
+  /** Что подставили из ссылки: при удалении или замене ссылки стираем только это, ручные правки не трогаем. */
+  const autoFilled = useRef<Record<string, { title?: string; goal?: string }>>({});
   const [steamOpen, setSteamOpen] = useState(false);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const itemsRef = useRef(items);
@@ -91,9 +93,17 @@ export function ItemsEditor({
         if (asked.current[key] !== url) return;
         const priceFits = Boolean(product.price) && (!product.currency || product.currency === currency);
         const cur = itemsRef.current.find((x) => x.key === key);
+        const prev = autoFilled.current[key] ?? {};
+        // Поле «свободно», если пустое или в нём ещё значение от прошлой ссылки.
+        const titleFree = cur && (!cur.title.trim() || cur.title === prev.title);
+        const goalFree = cur && (!cur.goal || cur.goal === prev.goal);
         const patch: Partial<DraftItem> = {};
-        if (cur && !cur.title.trim() && product.title) patch.title = product.title.slice(0, LIMITS.itemTitleMax);
-        if (cur && !cur.goal && priceFits) patch.goal = String(Math.round(product.price!));
+        if (titleFree) patch.title = product.title ? product.title.slice(0, LIMITS.itemTitleMax) : '';
+        if (goalFree) patch.goal = priceFits ? String(Math.round(product.price!)) : '';
+        autoFilled.current[key] = {
+          title: titleFree ? patch.title || undefined : prev.title,
+          goal: goalFree ? patch.goal || undefined : prev.goal,
+        };
         setItems((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x)));
         setLookup((s) => ({
           ...s,
@@ -117,6 +127,19 @@ export function ItemsEditor({
     const v = cleanProductUrl(url);
     if (!URL_RE.test(v)) {
       setLookup((s) => ({ ...s, [key]: { status: 'idle' } }));
+      if (!v) {
+        // Ссылку стёрли — убираем то, что из неё подставили (если человек это не менял).
+        const prev = autoFilled.current[key];
+        const cur = items.find((x) => x.key === key);
+        if (prev && cur) {
+          const patch: Partial<DraftItem> = { url: '' };
+          if (prev.title && cur.title === prev.title) patch.title = '';
+          if (prev.goal && cur.goal === prev.goal) patch.goal = '';
+          update(key, patch);
+        }
+        delete autoFilled.current[key];
+        delete asked.current[key];
+      }
       return;
     }
     timers.current[key] = setTimeout(() => {

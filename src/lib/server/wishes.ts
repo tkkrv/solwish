@@ -5,6 +5,7 @@ import { DEFAULT_COVER } from '../covers';
 import type { CreateWishInput, UpdateWishInput } from '../validation';
 import { goalLimits, wishIdSchema } from '../validation';
 import { isCurrency, DEFAULT_CURRENCY } from '../money';
+import { POLICY } from '../config';
 import type { OwnedWish, Payout, Wish, WishItem } from '../types';
 
 interface WishRow {
@@ -49,7 +50,23 @@ function parsePayout(raw: unknown): Payout {
   return out;
 }
 
+const DAY = 86_400_000;
+
+/** Автозакрытие: через N дней после события, а без даты — через M дней после создания. */
+export function isAutoClosed(eventDate: string | null, createdAt: string | null, now = Date.now()): boolean {
+  if (eventDate) {
+    const t = Date.parse(`${eventDate}T00:00:00Z`);
+    return !Number.isNaN(t) && now > t + (POLICY.autoCloseAfterEventDays + 1) * DAY;
+  }
+  if (createdAt) {
+    const t = Date.parse(createdAt);
+    return !Number.isNaN(t) && now > t + POLICY.autoCloseNoDateDays * DAY;
+  }
+  return false;
+}
+
 function toWish(row: WishRow): OwnedWish {
+  const autoClosed = isAutoClosed(row.event_date || null, row.created_at || null);
   const currency = isCurrency(row.goal_currency) ? row.goal_currency : DEFAULT_CURRENCY;
   return {
     id: row.id,
@@ -62,7 +79,8 @@ function toWish(row: WishRow): OwnedWish {
     currency,
     goal: Number(row.goal_fiat ?? row.amount_sol ?? 0) || 0,
     items: parseItems(row.items),
-    closed: Boolean(row.closed),
+    closed: Boolean(row.closed) || autoClosed,
+    autoClosed,
     payout: parsePayout(row.payout),
     ownerId: row.owner_id ?? null,
   };
@@ -170,6 +188,11 @@ export async function listWishesByOwner(ownerId: string): Promise<OwnedWish[]> {
     .limit(100);
   if (error) throw error;
   return (data as WishRow[]).map(toWish);
+}
+
+/** Сколько у владельца открытых вишлистов (для лимита). */
+export async function countOpenWishes(ownerId: string): Promise<number> {
+  return (await listWishesByOwner(ownerId)).filter((w) => !w.closed).length;
 }
 
 export function canManage(wish: OwnedWish, userId: string | null | undefined): boolean {

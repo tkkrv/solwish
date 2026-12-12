@@ -31,6 +31,7 @@ export default function DemoPage() {
       { id: 'i3', title: d.items[2], goal: 20_000 },
     ],
     closed: false,
+    autoClosed: false,
     payout: { kaspi: '+7 700 000 00 00', holder: `${d.wishFor} T.` },
   };
 
@@ -43,6 +44,7 @@ export default function DemoPage() {
     from: d.givers[i],
     msg,
     anonymous: false,
+    groupSize: i === 1 ? 6 : null,
     status: 'confirmed',
     createdAt: new Date(now - 3_600_000 * (i + 2)).toISOString(),
   }));

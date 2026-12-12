@@ -1,6 +1,7 @@
+import { POLICY } from '@/lib/config';
 import { NextResponse } from 'next/server';
 import { createWishSchema } from '@/lib/validation';
-import { createWish, publicWish } from '@/lib/server/wishes';
+import { createWish, publicWish, countOpenWishes } from '@/lib/server/wishes';
 import { getUser } from '@/lib/server/auth';
 import { apiError, handleServerError } from '@/lib/server/http';
 import { clientIp, rateLimit } from '@/lib/server/rate-limit';
@@ -17,6 +18,10 @@ export async function POST(req: Request) {
   try {
     const user = await getUser(req);
     if (!user) return apiError('unauthorized', 401);
+    // Защита от злоупотреблений: не больше N открытых вишлистов на аккаунт.
+    if ((await countOpenWishes(user.id)) >= POLICY.maxOpenWishes) {
+      return apiError('limit_reached', 409, { max: POLICY.maxOpenWishes });
+    }
     // Вишлист публичный: проверяем тексты (словарь + AI, если включён).
     const mod = await moderate([
       input.title,

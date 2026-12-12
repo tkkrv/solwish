@@ -52,6 +52,7 @@ export default function GreetingWall({
                 <div className="mt-3 flex items-center justify-between gap-2 text-sm">
                   <span className="truncate font-semibold text-ink-2">
                     {fmt(t.wish.from, { name: g.anonymous ? t.wish.anonymousLabel : g.from || t.wish.anonymous })}
+                    {g.groupSize ? <span className="font-normal text-ink-3"> · {fmt(t.wish.groupGift, { n: g.groupSize })}</span> : null}
                   </span>
                   <span className="shrink-0 font-mono font-semibold text-mint">+{formatMoney(g.amount, g.currency, loc)}</span>
                 </div>

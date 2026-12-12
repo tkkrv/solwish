@@ -33,7 +33,10 @@ export interface Wish {
   /** Цель в валюте вишлиста. */
   goal: number;
   items: WishItem[];
+  /** Закрыт вручную владельцем или автоматически (см. autoClosed). */
   closed: boolean;
+  /** Закрыт автоматически: событие давно прошло (или вишлист без даты слишком старый). */
+  autoClosed: boolean;
   payout: Payout;
 }
 
@@ -54,6 +57,8 @@ export interface Contribution {
   from: string;
   msg: string;
   anonymous: boolean;
+  /** Общий подарок: сколько человек скинулось через организатора (null — подарок от одного). */
+  groupSize: number | null;
   status: ContributionStatus;
   createdAt: string;
   /** Текст скрыт модерацией (грубые слова или ссылки). */

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, CircleCheck, CreditCard, Gift, Info, Lock, Phone, Send, Sparkles, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleCheck, CreditCard, Gift, Info, Lock, MessageSquareText, Phone, Send, Sparkles, UserRound, Users } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
 import { LIMITS } from '@/lib/config';
@@ -12,6 +12,7 @@ import { dateLocale } from '@/lib/client/format';
 import { checkText } from '@/lib/moderation';
 import { fetchJson, humanizeError, jsonBody } from '@/lib/client/errors';
 import { celebrate } from '@/lib/client/confetti';
+import { useLocationHref } from '@/lib/client/hooks';
 import { useToast } from '@/components/Toast';
 import CopyButton from '@/components/ui/CopyButton';
 import Spinner from '@/components/ui/Spinner';
@@ -72,6 +73,9 @@ export default function ContributePanel({
   const [custom, setCustom] = useState('');
   const [name, setName] = useState('');
   const [anonymous, setAnonymous] = useState(false);
+  const [group, setGroup] = useState(false);
+  const [groupSize, setGroupSize] = useState('');
+  const href = useLocationHref();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<Contribution | null>(null);
@@ -94,7 +98,13 @@ export default function ContributePanel({
   const value = custom ? Number(custom.replace(',', '.')) : (amount ?? 0);
   const amountValid = Number.isFinite(value) && value >= LIMITS.minGift && value <= LIMITS.maxGift;
   const textCheck = checkText(`${name} ${message}`);
-  const canNext = amountValid && textCheck.ok && !wish.closed;
+  const groupNum = Number(groupSize);
+  const groupValid = !group || (Number.isInteger(groupNum) && groupNum >= 2 && groupNum <= LIMITS.groupMax);
+  const canNext = amountValid && textCheck.ok && groupValid && !wish.closed;
+  const transferNote = fmt(g.transferNoteText, { title: wish.title }).slice(0, 60);
+  const pageUrl = href ? href.split('#')[0].split('?')[0] : '';
+  const groupChat = fmt(g.groupChatText, { name: recipient, title: wish.title, url: pageUrl });
+  const freeItems = wish.items.length > 0 && !itemId;
   const messageLeft = LIMITS.messageMax - message.length;
 
   const suggest = async (tone: Tone) => {
@@ -155,13 +165,21 @@ export default function ContributePanel({
           from: anonymous ? '' : name.trim(),
           msg: message.trim(),
           anonymous,
+          groupSize: group ? groupNum : null,
           status: 'confirmed',
           createdAt: new Date().toISOString(),
         };
       } else {
         ({ contribution } = await fetchJson<{ contribution: Contribution }>(`/api/wishes/${wish.id}/contributions`, {
           method: 'POST',
-          ...jsonBody({ amount: value, itemId: itemId || null, from: name.trim(), message: message.trim(), anonymous }),
+          ...jsonBody({
+            amount: value,
+            itemId: itemId || null,
+            from: name.trim(),
+            message: message.trim(),
+            anonymous,
+            groupSize: group ? groupNum : null,
+          }),
         }));
       }
       setSent(contribution);
@@ -180,6 +198,8 @@ export default function ContributePanel({
     setAmount(null);
     setCustom('');
     setMessage('');
+    setGroup(false);
+    setGroupSize('');
     setSent(null);
     setAiOptions([]);
   };
@@ -237,7 +257,9 @@ export default function ContributePanel({
           {p.card && <PayRow icon={CreditCard} label={g.card} value={p.card} />}
           {p.holder && <PayRow icon={UserRound} label={g.holder} value={p.holder} copy={false} />}
           {p.note && <PayRow icon={Info} label={g.note} value={p.note} copy={false} />}
+          <PayRow icon={MessageSquareText} label={g.transferNote} value={transferNote} />
         </div>
+        <p className="mt-1.5 text-xs text-ink-3">{g.transferNoteHint}</p>
 
         <button type="button" disabled={busy} onClick={confirmSent} className="btn-primary mt-5 w-full py-3.5 text-base">
           {busy ? <Spinner /> : <Send className="h-5 w-5" />}
@@ -253,6 +275,19 @@ export default function ContributePanel({
   return (
     <div id="gift" className="card scroll-mt-24 p-5 sm:p-6">
       <h2 className="text-xl font-extrabold">{g.title}</h2>
+
+      {freeItems && (
+        <p className="mt-3 rounded-xl bg-mint-soft px-3 py-2.5 text-sm text-ink-2">
+          {g.reserveFirst}{' '}
+          <button
+            type="button"
+            onClick={() => document.getElementById('wish-items')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="font-semibold text-mint hover:underline"
+          >
+            {g.reserveFirstCta} ↑
+          </button>
+        </p>
+      )}
 
       {wish.items.length > 0 && (
         <div className="mt-4">
@@ -320,9 +355,46 @@ export default function ContributePanel({
           className="input"
           maxLength={LIMITS.nameMax}
           value={name}
-          placeholder={g.yourNamePh}
+          placeholder={group ? g.groupNamePh : g.yourNamePh}
           onChange={(e) => setName(e.target.value)}
         />
+        <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-ink-2">
+          <input
+            type="checkbox"
+            checked={group}
+            onChange={(e) => setGroup(e.target.checked)}
+            className="h-4 w-4 rounded border-line-strong accent-brand"
+          />
+          <Users className="h-4 w-4 text-ink-3" />
+          {g.groupToggle}
+        </label>
+        {group && (
+          <div className="mt-2 space-y-2 rounded-xl border border-line bg-canvas p-3">
+            <p className="text-xs text-ink-2">{fmt(g.groupHint, { name: recipient })}</p>
+            <div className="flex items-center gap-2">
+              <label htmlFor="gift-group" className="text-sm font-semibold">
+                {g.groupSize}
+              </label>
+              <input
+                id="gift-group"
+                type="number"
+                inputMode="numeric"
+                min={2}
+                max={LIMITS.groupMax}
+                className={`input w-24 py-1.5 font-mono ${groupSize && !groupValid ? 'input-error' : ''}`}
+                value={groupSize}
+                onChange={(e) => setGroupSize(e.target.value)}
+              />
+            </div>
+            <div>
+              <p className="mb-1 text-xs font-semibold text-ink-3">{g.groupChatTitle}</p>
+              <div className="rounded-lg bg-surface p-2.5 text-xs text-ink-2">
+                <p className="whitespace-pre-line break-words">{groupChat}</p>
+                <CopyButton value={groupChat} className="btn-secondary mt-2 px-2.5 py-1 text-xs" />
+              </div>
+            </div>
+          </div>
+        )}
         <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-sm text-ink-2">
           <input
             type="checkbox"

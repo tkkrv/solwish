@@ -52,6 +52,7 @@ export default function CardView({ card, wish }: { card: Contribution; wish: Wis
             <div>
               <dt className="text-ink-3">{c.from}</dt>
               <dd className="font-semibold">{fromName}</dd>
+              {card.groupSize ? <dd className="text-xs text-ink-3">{fmt(t.wish.groupGift, { n: card.groupSize })}</dd> : null}
             </div>
             <div className="text-right">
               <dt className="text-ink-3">{c.amount}</dt>

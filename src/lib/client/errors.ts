@@ -1,5 +1,5 @@
 import { fmt, type Dictionary } from '@/i18n';
-import { LIMITS } from '../config';
+import { LIMITS, POLICY } from '../config';
 
 /** Ошибка API с кодом (`error`) и списком полей (`fields`). */
 export class ApiError extends Error {
@@ -24,6 +24,7 @@ export function humanizeError(err: unknown, t: Dictionary): string {
   if (/db_not_configured/.test(msg)) return t.errors.dbNotConfigured;
   if (/unauthorized/.test(msg)) return t.errors.unauthorized;
   if (/already_reserved/.test(msg)) return t.wish.alreadyReserved;
+  if (/limit_reached/.test(msg)) return fmt(t.errors.limitReached, { max: POLICY.maxOpenWishes });
   if (/forbidden/.test(msg)) return reason === 'closed' ? t.errors.closed : t.errors.forbidden;
   if (/invalid_amount/.test(msg)) return fmt(t.errors.invalidAmount, { min: LIMITS.minGift, max: LIMITS.maxGift });
   if (/invalid_input/.test(msg)) return t.errors.invalidInput;

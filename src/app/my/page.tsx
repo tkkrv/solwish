@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Clock, Download, Plus, QrCode as QrIcon, Settings2 } from 'lucide-react';
+import { AlertTriangle, Clock, Download, Plus, QrCode as QrIcon, Settings2 } from 'lucide-react';
+import { POLICY } from '@/lib/config';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
 import { formatMoney } from '@/lib/money';
@@ -99,11 +100,16 @@ function MyWishes() {
   const m = t.my;
   const { userId, email, authFetch } = useAuth();
   const [wishes, setWishes] = useState<MyWish[] | null>(null);
+  const [senders, setSenders] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    fetchJson<{ wishes: MyWish[] }>('/api/my/wishes', { cache: 'no-store' }, authFetch)
-      .then((d) => alive && setWishes(d.wishes))
+    fetchJson<{ wishes: MyWish[]; senders30?: number }>('/api/my/wishes', { cache: 'no-store' }, authFetch)
+      .then((d) => {
+        if (!alive) return;
+        setWishes(d.wishes);
+        setSenders(d.senders30 ?? 0);
+      })
       .catch(() => alive && setWishes([]));
     return () => {
       alive = false;
@@ -124,6 +130,16 @@ function MyWishes() {
             {t.nav.createWish}
           </Link>
         </div>
+
+        {senders >= POLICY.sendersWarn && (
+          <div className="mt-6 flex gap-3 rounded-2xl border border-warn/30 bg-warn-soft p-4 text-sm">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
+            <div>
+              <p className="font-bold">{fmt(t.manage.sendersWarnTitle, { n: senders })}</p>
+              <p className="mt-1 text-ink-2">{t.manage.sendersWarnText}</p>
+            </div>
+          </div>
+        )}
 
         <div className="mt-8">
           {wishes === null ? (

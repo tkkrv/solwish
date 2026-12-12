@@ -11,6 +11,7 @@ export type ApiErrorCode =
   | 'invalid_amount'
   | 'unauthorized'
   | 'already_reserved'
+  | 'limit_reached'
   | 'forbidden'
   | 'moderation'
   | 'ai_disabled';

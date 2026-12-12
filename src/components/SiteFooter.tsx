@@ -9,7 +9,7 @@ import { useLanguage } from '@/i18n/LanguageProvider';
 export default function SiteFooter() {
   const { t } = useLanguage();
   return (
-    <footer className="border-t border-line bg-surface">
+    <footer className="print:hidden border-t border-line bg-surface">
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-ink-2 sm:flex-row">
         <div className="flex items-center gap-2">
           <LogoMark className="h-6 w-6" />

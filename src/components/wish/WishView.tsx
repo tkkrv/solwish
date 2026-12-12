@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Settings2 } from 'lucide-react';
+import { Flag, Settings2 } from 'lucide-react';
+import { SUPPORT_EMAIL } from '@/lib/config';
 import WishSummary from '@/components/wish/WishSummary';
 import ItemList from '@/components/wish/ItemList';
 import ContributePanel from '@/components/wish/ContributePanel';
@@ -180,14 +181,23 @@ export default function WishView({ wish, demoData }: { wish: Wish; demoData?: Da
           onSent={onSent}
           demo={demo}
         />
-        {isOwner && (
-          <div className="mt-3 flex justify-center">
-            <Link href={`/w/${wish.id}/manage`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-brand">
+        <div className="mt-3 flex items-center justify-center gap-5 text-sm font-semibold text-ink-2">
+          {isOwner && (
+            <Link href={`/w/${wish.id}/manage`} className="inline-flex items-center gap-1.5 hover:text-brand">
               <Settings2 className="h-4 w-4" />
               {t.wish.manage}
             </Link>
-          </div>
-        )}
+          )}
+          {!demo && !isOwner && (
+            <a
+              href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`SolWish report ${wish.id}`)}`}
+              className="inline-flex items-center gap-1.5 text-xs text-ink-3 hover:text-ink"
+            >
+              <Flag className="h-3.5 w-3.5" />
+              {t.wish.report}
+            </a>
+          )}
+        </div>
       </div>
 
       <div className="lg:hidden">{wall}</div>

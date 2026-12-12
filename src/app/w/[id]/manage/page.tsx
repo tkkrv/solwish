@@ -3,10 +3,11 @@
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, BookmarkCheck, Check, Clock, Download, EyeOff, Lock, LockOpen, RotateCcw, Save, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BookmarkCheck, Check, Clock, Download, EyeOff, FileText, Lock, LockOpen, RotateCcw, Save, Trash2, Users, X } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
-import { LIMITS } from '@/lib/config';
+import { LIMITS, POLICY } from '@/lib/config';
+import { countSenders } from '@/lib/senders';
 import { CURRENCY_SYMBOL, formatMoney } from '@/lib/money';
 import { goalLimits, type UpdateWishInput } from '@/lib/validation';
 import { dateLocale } from '@/lib/client/format';
@@ -126,6 +127,12 @@ function GiftsTab({ wish }: { wish: Wish }) {
               {new Date(c.createdAt).toLocaleString(loc, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
               {item ? ` · ${fmt(mg.forItem, { title: item.title })}` : ''}
             </p>
+            {c.groupSize ? (
+              <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-brand">
+                <Users className="h-3.5 w-3.5" />
+                {fmt(mg.groupLabel, { n: c.groupSize })}
+              </p>
+            ) : null}
           </div>
           <span className="shrink-0 font-mono text-lg font-bold">{formatMoney(c.amount, c.currency, loc)}</span>
         </div>
@@ -153,8 +160,50 @@ function GiftsTab({ wish }: { wish: Wish }) {
     );
   };
 
+  const senders = countSenders(list);
+  const confirmed = list.filter((c) => c.status === 'confirmed');
+
+  const downloadCsv = () => {
+    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const rows = [
+      [t.report.colDate, t.report.colFrom, t.report.colItem, t.report.colAmount, 'Currency', t.report.colMessage],
+      ...confirmed.map((c) => [
+        new Date(c.createdAt).toISOString().slice(0, 10),
+        c.groupSize ? `${c.from} (${fmt(mg.groupLabel, { n: c.groupSize })})` : c.from,
+        (c.itemId && wish.items.find((i) => i.id === c.itemId)?.title) || '',
+        c.amount,
+        c.currency,
+        c.msg,
+      ]),
+    ];
+    const csv = '\uFEFF' + rows.map((r) => r.map(esc).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `solwish-${wish.id}.csv` });
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-8">
+      {senders >= POLICY.sendersWarn && (
+        <div className="flex gap-3 rounded-2xl border border-warn/30 bg-warn-soft p-4 text-sm">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
+          <div>
+            <p className="font-bold text-ink">{fmt(mg.sendersWarnTitle, { n: senders })}</p>
+            <p className="mt-1 text-ink-2">{mg.sendersWarnText}</p>
+          </div>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Link href={`/w/${wish.id}/report`} className="btn-secondary px-3 py-2 text-sm">
+          <FileText className="h-4 w-4" />
+          {mg.exportPdf}
+        </Link>
+        <button type="button" disabled={!confirmed.length} onClick={downloadCsv} className="btn-ghost px-3 py-2 text-sm">
+          <Download className="h-4 w-4" />
+          {mg.exportCsv}
+        </button>
+      </div>
       {groups.map(({ status, title }) => {
         const items = list.filter((c) => c.status === status);
         if (status === 'rejected' && !items.length) return null;
@@ -371,13 +420,22 @@ function EditTab({ wish, onSaved }: { wish: Wish; onSaved: (w: Wish) => void }) 
       </div>
 
       <div className="card mt-6 divide-y divide-line">
-        <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-ink-2">{mg.closeHint}</p>
-          <button type="button" disabled={!!busy} onClick={() => call('close', { closed: !wish.closed })} className="btn-secondary shrink-0">
-            {busy === 'close' ? <Spinner /> : wish.closed ? <LockOpen className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-            {wish.closed ? mg.reopen : mg.close}
-          </button>
-        </div>
+        {wish.autoClosed ? (
+          <p className="p-5 text-sm text-ink-2">{fmt(mg.autoClosed, { days: POLICY.autoCloseAfterEventDays })}</p>
+        ) : (
+          <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-sm text-ink-2">
+              <p>{mg.closeHint}</p>
+              <p className="mt-1 text-xs text-ink-3">
+                {fmt(mg.autoCloseHint, { days: POLICY.autoCloseAfterEventDays, noDate: POLICY.autoCloseNoDateDays })}
+              </p>
+            </div>
+            <button type="button" disabled={!!busy} onClick={() => call('close', { closed: !wish.closed })} className="btn-secondary shrink-0">
+              {busy === 'close' ? <Spinner /> : wish.closed ? <LockOpen className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+              {wish.closed ? mg.reopen : mg.close}
+            </button>
+          </div>
+        )}
         <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-ink-2">{mg.deleteConfirm}</p>
           <button

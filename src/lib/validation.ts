@@ -143,6 +143,8 @@ export const contributionSchema = z.object({
   from: z.string().trim().max(LIMITS.nameMax).optional().default(''),
   message: z.string().trim().max(LIMITS.messageMax).optional().default(''),
   anonymous: z.boolean().optional().default(false),
+  /** Общий подарок через организатора: сколько человек скинулось. */
+  groupSize: z.coerce.number().int().min(2).max(LIMITS.groupMax).nullable().optional(),
 });
 
 export const reservationSchema = z.object({

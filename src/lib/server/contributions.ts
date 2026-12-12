@@ -14,6 +14,7 @@ interface ContributionRow {
   from_name: string;
   message: string;
   anonymous: boolean;
+  group_size?: number | null;
   status: ContributionStatus;
   created_at: string;
 }
@@ -31,6 +32,7 @@ function toContribution(r: ContributionRow, opts: { reveal?: boolean } = {}): Co
     from: (r.anonymous && !opts.reveal) || !clean ? '' : r.from_name,
     msg: clean ? r.message : '',
     anonymous: r.anonymous,
+    groupSize: r.group_size ?? null,
     status: r.status,
     createdAt: r.created_at,
     hidden: !clean,
@@ -94,7 +96,7 @@ export async function statsFor(wishIds: string[]): Promise<Record<string, { rais
 
 export async function createContribution(
   wish: Wish,
-  input: { amount: number; itemId?: string | null; from: string; message: string; anonymous: boolean }
+  input: { amount: number; itemId?: string | null; from: string; message: string; anonymous: boolean; groupSize?: number | null }
 ): Promise<Contribution> {
   const itemId = input.itemId && wish.items.some((i) => i.id === input.itemId) ? input.itemId : null;
   const { data, error } = await getSupabase()
@@ -108,6 +110,7 @@ export async function createContribution(
         from_name: input.from,
         message: input.message,
         anonymous: input.anonymous,
+        ...(input.groupSize ? { group_size: input.groupSize } : {}),
       },
     ])
     .select()
@@ -183,4 +186,24 @@ export async function getCard(id: string) {
   const wish = await getWish(card.wishId);
   if (!wish) return null;
   return { card, wish: publicWish(wish) };
+}
+
+/** Разные отправители за 30 дней по всем вишлистам владельца (счёт у него один). */
+export async function sendersLast30(wishIds: string[]): Promise<number> {
+  if (!wishIds.length) return 0;
+  const { countSenders } = await import('../senders');
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const { data, error } = await getSupabase()
+    .from('contributions')
+    .select('from_name, created_at, status')
+    .in('wish_id', wishIds)
+    .gte('created_at', since);
+  if (error) throw error;
+  return countSenders(
+    ((data || []) as { from_name: string; created_at: string; status: string }[]).map((r) => ({
+      from: r.from_name,
+      createdAt: r.created_at,
+      status: r.status,
+    }))
+  );
 }

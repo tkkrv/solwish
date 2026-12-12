@@ -15,6 +15,15 @@
 
 SolWish never receives or holds money: there is no acquiring, transfers go directly from friend to recipient.
 
+Because banks watch frequent transfers from many different people (in Kazakhstan banks report to the tax office at 100+ senders a month for three months in a row), the product helps keep transfers few and explainable:
+
+- a ready **transfer comment** («Подарок: …») with a copy button;
+- **joint gifts**: one organizer collects from friends and sends one transfer (with a ready message for the group chat);
+- a **gift report** for the owner — printable / PDF and CSV;
+- a **warning** when the owner has 70+ different senders in 30 days;
+- reservations are promoted over money transfers;
+- **anti-abuse**: wishlists close automatically 14 days after the event (180 days without a date), max 10 open wishlists per account, a “Report a problem” link.
+
 ## Pages
 
 | Route | What |
@@ -23,6 +32,7 @@ SolWish never receives or holds money: there is no acquiring, transfers go direc
 | `/w/<id>` | Public wishlist: progress, wishes with reservations, gift flow, wall of cards |
 | `/w/<id>/manage` | Owner: confirm / decline transfers, clear reservations, edit, close, delete |
 | `/my` | Owner's wishlists with stats and pending counts, Telegram notifications |
+| `/w/<id>/report` | Owner: printable gift report (save as PDF) |
 | `/card/<id>` | A greeting card page + 1080×1920 image for Stories |
 | `/demo` | The friend's view with sample data; nothing is saved |
 | `/pricing`, `/terms`, `/privacy` | Pricing (free; premium via Telegram Stars is planned), legal |
@@ -41,7 +51,7 @@ cp .env.example .env.local     # Supabase URL, anon key, service_role key
 npm run dev                    # http://localhost:3000
 ```
 
-Database: run the files in [`supabase/migrations`](supabase/migrations) in order (0001 → 0005) in the Supabase SQL editor.
+Database: run the files in [`supabase/migrations`](supabase/migrations) in order (0001 → 0006) in the Supabase SQL editor.
 
 Supabase Auth: enable the Email provider, add the site URL to **Authentication → URL Configuration**, and put `{{ .Token }}` into the Magic Link email template so users get a code (the link in the same email also works). Set up custom SMTP before launch — the built-in mailer sends only a few emails per hour.
 

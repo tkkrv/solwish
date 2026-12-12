@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang={locale}>
-      <body className="flex min-h-screen flex-col font-sans">
+      <body className="flex min-h-screen flex-col font-sans print:bg-white">
         <ClientProviders locale={locale}>
           <SiteHeader />
           <main className="flex-1">{children}</main>

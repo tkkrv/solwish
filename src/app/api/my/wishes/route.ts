@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { listWishesByOwner, publicWish } from '@/lib/server/wishes';
-import { statsFor } from '@/lib/server/contributions';
+import { sendersLast30, statsFor } from '@/lib/server/contributions';
 import { getUser } from '@/lib/server/auth';
 import { apiError, handleServerError } from '@/lib/server/http';
 
@@ -10,9 +10,10 @@ export async function GET(req: Request) {
     const user = await getUser(req);
     if (!user) return apiError('unauthorized', 401);
     const wishes = await listWishesByOwner(user.id);
-    const stats = await statsFor(wishes.map((w) => w.id));
+    const ids = wishes.map((w) => w.id);
+    const [stats, senders30] = await Promise.all([statsFor(ids), sendersLast30(ids)]);
     return NextResponse.json(
-      { wishes: wishes.map((w) => ({ ...publicWish(w), stats: stats[w.id] })) },
+      { wishes: wishes.map((w) => ({ ...publicWish(w), stats: stats[w.id] })), senders30 },
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (err) {

@@ -60,7 +60,7 @@ export default function ItemList({
   };
 
   return (
-    <div className="border-t border-line pt-4">
+    <div id="wish-items" className="scroll-mt-24 border-t border-line pt-4">
       <p className="mb-3 text-sm font-bold">{w.itemsTitle}</p>
       <ul className="space-y-3">
         {wish.items.map((it) => {

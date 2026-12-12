@@ -38,4 +38,14 @@ assert.deepEqual(parseWildberriesCard({ data: { products: [{ name: 'Чашка',
   currency: 'RUB',
   source: 'page',
 });
+// Магазин без стандартной разметки: одна цена в data-price, хвост «в Алматы - цены, купить…» срезаем.
+assert.deepEqual(
+  parseProduct(
+    `<meta property="og:title" content="Портативная колонка Soundcore Select 4 Go Black в Алматы - цены, купить в интернет - магазине Sulpak | отзывы"><div data-price="9990"></div><span data-price="9990"></span>`,
+    'https://www.sulpak.kz/g/x'
+  ),
+  { title: 'Портативная колонка Soundcore Select 4 Go Black', price: 9990, currency: 'KZT', source: 'page' }
+);
+// Разные data-price на странице (похожие товары) — цену не угадываем.
+assert.equal(parseProduct('<title>Товар</title><i data-price="100"></i><i data-price="200"></i>', 'https://a.kz/x')?.price, null);
 console.log('product-parse: ok');

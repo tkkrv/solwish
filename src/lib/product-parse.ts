@@ -144,8 +144,40 @@ function cleanTitle(s: string): string {
     .replace(/\s*[|–—-]\s*(купить|kaspi|магазин|интернет-магазин|wildberries|ozon)[^|–—]*$/i, '')
     .replace(/^купить\s+/i, '')
     .replace(/\s+(—|-)\s+купить.*$/i, '')
+    // «… в Алматы - цены, купить в интернет-магазине …», «… | отзывы, описание»
+    .replace(/\s+(в|во)\s+[А-ЯЁA-Z][\wа-яё-]*\s*[-–—|,:]\s*(цен|купить|интернет|заказ|отзыв|доставк).*$/i, '')
+    .replace(/\s*[-–—|,:]\s*(цены|цена|купить|интернет[- ]?магазин|отзывы|доставка|характеристики)\b.*$/i, '')
     .trim()
     .slice(0, 80);
+}
+
+/**
+ * Запасной вариант, когда магазин не размечает товар по стандарту: data-price="9990" или "price": 9990
+ * в данных аналитики. Берём, только если на странице одно-единственное значение — иначе можно схватить чужую цену.
+ */
+function looseOnePrice(html: string): number | null {
+  for (const re of [/data-price=["']([\d\s.,]+)["']/gi, /["']price["']\s*:\s*["']?(\d[\d.]*)["']?\s*[,}]/gi]) {
+    const values = new Set<number>();
+    for (const m of html.matchAll(re)) {
+      const v = parsePrice(m[1]);
+      if (v) values.add(v);
+      if (values.size > 1) break;
+    }
+    if (values.size === 1) return [...values][0];
+  }
+  return null;
+}
+
+/** Валюта по домену магазина, когда страница её не назвала. */
+function currencyByHost(url: string): string | null {
+  try {
+    const h = new URL(url).hostname;
+    if (/\.kz$/i.test(h)) return 'KZT';
+    if (/\.ru$/i.test(h)) return 'RUB';
+  } catch {
+    // нет
+  }
+  return null;
 }
 
 export function parseProduct(html: string, url: string): ProductInfo | null {
@@ -157,9 +189,12 @@ export function parseProduct(html: string, url: string): ProductInfo | null {
     const price =
       ld.price ??
       parsePrice(meta(html, 'product:price:amount') ?? meta(html, 'og:price:amount') ?? itemprop(html, 'price')) ??
+      looseOnePrice(html) ??
       null;
     const currency =
-      ld.currency ?? normCurrency(meta(html, 'product:price:currency') ?? meta(html, 'og:price:currency') ?? itemprop(html, 'priceCurrency'));
+      ld.currency ??
+      normCurrency(meta(html, 'product:price:currency') ?? meta(html, 'og:price:currency') ?? itemprop(html, 'priceCurrency')) ??
+      (price ? currencyByHost(url) : null);
     if (title || price) return { title, price, currency: currency ?? null, source: 'page' };
   }
   const title = titleFromUrl(url);

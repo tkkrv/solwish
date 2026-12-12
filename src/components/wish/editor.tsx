@@ -1,6 +1,7 @@
 'use client';
 
-import { ImagePlus, Link2, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Gamepad2, ImagePlus, Link2, Plus, Sparkles, Trash2 } from 'lucide-react';
+import SteamPicker from '@/components/wish/SteamPicker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Spinner from '@/components/ui/Spinner';
 import { cleanProductUrl, type ProductInfo } from '@/lib/product-parse';
@@ -69,6 +70,7 @@ export function ItemsEditor({
 
   const [lookup, setLookup] = useState<Record<string, LookupState>>({});
   const asked = useRef<Record<string, string>>({});
+  const [steamOpen, setSteamOpen] = useState(false);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const itemsRef = useRef(items);
   useEffect(() => {
@@ -202,15 +204,43 @@ export function ItemsEditor({
           </div>
         );
       })}
+      {steamOpen && (
+        <SteamPicker
+          currency={currency}
+          onClose={() => setSteamOpen(false)}
+          onPick={(g) => {
+            const goal = g.price && g.currency === currency ? String(g.price) : '';
+            const picked = { title: g.name.slice(0, LIMITS.itemTitleMax), goal, url: g.url };
+            setItems((l) => {
+              const empty = l.find((x) => !x.title.trim() && !x.goal && !x.url.trim());
+              if (empty) return l.map((x) => (x.key === empty.key ? { ...x, ...picked } : x));
+              return l.length < LIMITS.itemsMax ? [...l, { ...emptyItem(), ...picked }] : l;
+            });
+            setSteamOpen(false);
+          }}
+        />
+      )}
       {items.length < LIMITS.itemsMax && (
-        <button
-          type="button"
-          onClick={() => setItems((l) => [...l, emptyItem()])}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-strong"
-        >
-          <Plus className="h-4 w-4" />
-          {c.addItem}
-        </button>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <button
+            type="button"
+            onClick={() => setItems((l) => [...l, emptyItem()])}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-strong"
+          >
+            <Plus className="h-4 w-4" />
+            {c.addItem}
+          </button>
+          {!steamOpen && (
+            <button
+              type="button"
+              onClick={() => setSteamOpen(true)}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-strong"
+            >
+              <Gamepad2 className="h-4 w-4" />
+              {c.steamAdd}
+            </button>
+          )}
+        </div>
       )}
       {total > 0 && <p className="text-sm font-semibold">{fmt(c.total, { total: formatMoney(total, currency, dateLocale(locale)) })}</p>}
     </div>

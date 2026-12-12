@@ -1,6 +1,7 @@
 import 'server-only';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { steamAppId, steamProduct } from './steam';
 import { cleanProductUrl, parseProduct, parseWildberriesCard, wildberriesId, type ProductInfo } from '@/lib/product-parse';
 
 /**
@@ -97,6 +98,11 @@ async function fetchWildberries(id: string, want: string): Promise<ProductInfo |
 
 export async function fetchProduct(raw: string, wantCurrency = 'KZT'): Promise<ProductInfo | null> {
   const clean = cleanProductUrl(raw);
+  const steam = steamAppId(clean);
+  if (steam) {
+    const info = await steamProduct(steam, wantCurrency).catch(() => null);
+    if (info) return info;
+  }
   const wb = wildberriesId(clean);
   if (wb) {
     const info = await fetchWildberries(wb, wantCurrency);

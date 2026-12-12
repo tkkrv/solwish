@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CircleCheck, Download, Gift, Settings2 } from 'lucide-react';
+import { ArrowRight, ChevronDown, CircleCheck, Download, Gift, Mail, Settings2, Share2 } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
 import { DEFAULT_COVER } from '@/lib/covers';
@@ -12,9 +12,10 @@ import { ApiError, fetchJson, humanizeError, jsonBody } from '@/lib/client/error
 import { celebrate } from '@/lib/client/confetti';
 import { CURRENCY_SYMBOL, DEFAULT_CURRENCY } from '@/lib/money';
 import type { Currency, Wish } from '@/lib/types';
-import { useToast } from '@/components/Toast';
+import type { DraftPayout } from '@/components/wish/editor';
+import { useClearToasts, useToast } from '@/components/Toast';
 import { useAuth } from '@/components/auth/AuthProvider';
-import AuthGate from '@/components/auth/AuthGate';
+import LoginForm from '@/components/auth/LoginForm';
 import WishSummary from '@/components/wish/WishSummary';
 import {
   CoverPicker,
@@ -48,11 +49,51 @@ type TemplateKey = (typeof TEMPLATES)[number]['key'];
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+/**
+ * Черновик формы в браузере: форму можно заполнить до входа, а почту спросить в конце.
+ * pending — человек уже нажал «Создать», после входа вишлист создаётся сам.
+ */
+const DRAFT_KEY = 'solwish_create_draft';
+interface Draft {
+  title: string;
+  creatorName: string;
+  currency: Currency;
+  mode: 'one' | 'many';
+  goal: string;
+  items: DraftItem[];
+  eventDate: string;
+  description: string;
+  cover: string;
+  payout: DraftPayout;
+  template: TemplateKey | null;
+  pending?: boolean;
+}
+
+function loadDraft(): Draft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Draft;
+    return d && Array.isArray(d.items) && d.payout ? d : null;
+  } catch {
+    return null;
+  }
+}
+function saveDraft(d: Draft | null) {
+  try {
+    if (d) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+    else localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // приватный режим — без черновика
+  }
+}
+
 function CreateForm() {
   const { t } = useLanguage();
   const c = t.create;
   const toast = useToast();
-  const { authFetch } = useAuth();
+  const clearToasts = useClearToasts();
+  const { ready: authReady, userId, authFetch } = useAuth();
 
   const [title, setTitle] = useState('');
   const [creatorName, setCreatorName] = useState('');
@@ -69,6 +110,44 @@ function CreateForm() {
   const [errors, setErrors] = useState<Set<FieldName>>(new Set());
   const [loading, setLoading] = useState(false);
   const [created, setCreated] = useState<Wish | null>(null);
+  const [extraOpen, setExtraOpen] = useState(false);
+  const [moreShare, setMoreShare] = useState(false);
+  /** Нажали «Создать» без входа: показываем шаг с почтой, после входа создаём сами. */
+  const [pending, setPending] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const loginRef = useRef<HTMLDivElement>(null);
+
+  // Черновик из браузера (после гидрации).
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      const d = loadDraft();
+      if (d) {
+        setTitle(d.title);
+        setCreatorName(d.creatorName);
+        setCurrency(d.currency);
+        setMode(d.mode);
+        setGoal(d.goal);
+        setItems(d.items.length ? d.items : [emptyItem(), emptyItem()]);
+        setEventDate(d.eventDate);
+        setDescription(d.description);
+        setCover(d.cover || DEFAULT_COVER);
+        setPayout(d.payout);
+        setTemplate(d.template);
+        setPending(Boolean(d.pending));
+        if (d.eventDate || (d.description && !d.template)) setExtraOpen(true);
+      }
+      setRestored(true);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  const draft = useMemo<Draft>(
+    () => ({ title, creatorName, currency, mode, goal, items, eventDate, description, cover, payout, template, pending }),
+    [title, creatorName, currency, mode, goal, items, eventDate, description, cover, payout, template, pending]
+  );
+  useEffect(() => {
+    if (restored && !created) saveDraft(draft);
+  }, [draft, restored, created]);
 
   const filledItems = items.filter((i) => i.title.trim() || i.goal || i.url.trim());
   const total = mode === 'many' ? itemsTotal(filledItems) : Number(goal) > 0 ? Number(goal) : 0;
@@ -99,14 +178,14 @@ function CreateForm() {
     return bad;
   };
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const check = (): boolean => {
     const bad = validate();
     setErrors(bad);
-    if (bad.size) {
-      toast(bad.has('payout') && bad.size === 1 ? c.errPayout : c.errRequired);
-      return;
-    }
+    if (bad.size) toast(bad.has('payout') && bad.size === 1 ? c.errPayout : c.errRequired);
+    return bad.size === 0;
+  };
+
+  const create = useCallback(async () => {
     setLoading(true);
     try {
       const { wish } = await fetchJson<{ wish: Wish }>(
@@ -130,16 +209,58 @@ function CreateForm() {
         },
         authFetch
       );
+      saveDraft(null);
+      clearToasts();
+      setPending(false);
       setCreated(wish);
       celebrate();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
+      setPending(false);
       const fields = err instanceof ApiError ? err.fields : [];
       if (fields.some((f) => f.startsWith('payout'))) setErrors(new Set(['payout']));
       toast(humanizeError(err, t));
     } finally {
       setLoading(false);
     }
+  }, [title, creatorName, currency, mode, goal, filledItems, description, eventDate, cover, payout, authFetch, clearToasts, toast, t]);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!check()) return;
+    if (!userId) {
+      // Последний шаг — почта. Черновик уже сохранён, вишлист создастся сразу после входа.
+      setPending(true);
+      window.requestAnimationFrame(() => loginRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      return;
+    }
+    create();
+  };
+
+  // Вошли (кодом или по ссылке из письма) после нажатия «Создать» — создаём без лишнего клика.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!restored || !authReady || !userId || !pending || loading || created || autoStarted.current) return;
+    autoStarted.current = true;
+    const id = window.setTimeout(() => {
+      if (validate().size === 0) create();
+      else setPending(false);
+    }, 0);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restored, authReady, userId, pending, loading, created]);
+
+  const shareNative = async () => {
+    const text = fmt(c.shareText, { title: created?.title ?? '' });
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'SolWish', text, url: link });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+      }
+    }
+    setMoreShare(true);
   };
 
   const reset = () => {
@@ -153,6 +274,9 @@ function CreateForm() {
     setCover(DEFAULT_COVER);
     setTemplate(null);
     setErrors(new Set());
+    setExtraOpen(false);
+    setMoreShare(false);
+    autoStarted.current = false;
   };
 
   const err = (f: FieldName) => (errors.has(f) ? 'input-error' : '');
@@ -168,29 +292,46 @@ function CreateForm() {
           <h1 className="text-2xl font-extrabold tracking-tight">{c.readyTitle}</h1>
           <p className="mx-auto mt-2 max-w-sm text-ink-2">{c.readyDesc}</p>
 
-          <div className="mt-6 flex justify-center">
-            <QrCode value={link} size={200} label={c.qrHint} />
-          </div>
-          <p className="mt-2 text-xs text-ink-3">{c.qrHint}</p>
-          <a
-            href={`/w/${created.id}/poster?download=1`}
-            download
-            className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-strong"
-          >
-            <Download className="h-4 w-4" />
-            {c.poster}
-          </a>
+          <button type="button" onClick={shareNative} className="btn-primary mt-6 w-full py-3.5 text-base">
+            <Share2 className="h-5 w-5" />
+            {c.shareFriends}
+          </button>
 
-          <div className="mt-6 flex items-center gap-2 rounded-xl border border-line bg-canvas p-1.5 pl-3">
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-line bg-canvas p-1.5 pl-3">
             <span className="flex-1 truncate text-left font-mono text-sm text-ink-2">{link}</span>
-            <CopyButton value={link} className="btn-primary px-3 py-2 text-sm" />
+            <CopyButton value={link} className="btn-secondary px-3 py-2 text-sm" />
           </div>
 
-          <div className="mt-5">
-            <ShareRow url={link} text={fmt(c.shareText, { title: created.title })} />
+          <div className="mt-4">
+            <button
+              type="button"
+              aria-expanded={moreShare}
+              onClick={() => setMoreShare((v) => !v)}
+              className="inline-flex items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink"
+            >
+              <ChevronDown className={`h-4 w-4 transition ${moreShare ? 'rotate-180' : ''}`} />
+              {c.moreWays}
+            </button>
+            {moreShare && (
+              <div className="mt-4 space-y-4">
+                <ShareRow url={link} text={fmt(c.shareText, { title: created.title })} />
+                <div className="flex justify-center">
+                  <QrCode value={link} size={180} label={c.qrHint} />
+                </div>
+                <p className="text-xs text-ink-3">{c.qrHint}</p>
+                <a
+                  href={`/w/${created.id}/poster?download=1`}
+                  download
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-strong"
+                >
+                  <Download className="h-4 w-4" />
+                  {c.poster}
+                </a>
+              </div>
+            )}
           </div>
 
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+          <div className="mt-6 flex flex-col gap-2 border-t border-line pt-5 sm:flex-row">
             <Link href={`/w/${created.id}`} className="btn-secondary flex-1">
               {c.open}
               <ArrowRight className="h-4 w-4" />
@@ -254,29 +395,18 @@ function CreateForm() {
             />
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <label htmlFor="creatorName" className="field-label">
-                {c.fFor}
-              </label>
-              <input
-                id="creatorName"
-                className={`input ${err('creatorName')}`}
-                value={creatorName}
-                maxLength={LIMITS.nameMax}
-                placeholder={c.fForPh}
-                onChange={(e) => setCreatorName(e.target.value)}
-              />
-            </div>
-            <div>
-              <label htmlFor="eventDate" className="field-label">
-                <span>
-                  {c.fEventDate} <span className="font-normal text-ink-3">· {t.common.optional}</span>
-                </span>
-              </label>
-              <input id="eventDate" type="date" min={today()} className="input" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
-              <p className="mt-1 text-xs text-ink-3">{c.fEventDateHint}</p>
-            </div>
+          <div>
+            <label htmlFor="creatorName" className="field-label">
+              {c.fFor}
+            </label>
+            <input
+              id="creatorName"
+              className={`input ${err('creatorName')}`}
+              value={creatorName}
+              maxLength={LIMITS.nameMax}
+              placeholder={c.fForPh}
+              onChange={(e) => setCreatorName(e.target.value)}
+            />
           </div>
 
           {/* Что дарить: список подарков или одна цель, в выбранной валюте */}
@@ -327,33 +457,73 @@ function CreateForm() {
             <PayoutFields value={payout} onChange={setPayout} showErrors={errors.has('payout')} />
           </div>
 
-          <div>
-            <label htmlFor="story" className="field-label">
+          {/* Необязательное — свернуто, чтобы форма была короче */}
+          <div className="rounded-2xl border border-line">
+            <button
+              type="button"
+              aria-expanded={extraOpen}
+              onClick={() => setExtraOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+            >
               <span>
-                {c.fStory} <span className="font-normal text-ink-3">· {t.common.optional}</span>
+                <span className="block text-sm font-bold">{c.extraTitle}</span>
+                <span className="block text-xs text-ink-3">{c.extraHint}</span>
               </span>
-              <span className="text-xs font-medium text-ink-3">
-                {description.length}/{LIMITS.descriptionMax}
-              </span>
-            </label>
-            <textarea
-              id="story"
-              rows={3}
-              className="input resize-none"
-              value={description}
-              maxLength={LIMITS.descriptionMax}
-              placeholder={c.fStoryPh}
-              onChange={(e) => setDescription(e.target.value)}
-            />
+              <ChevronDown className={`h-5 w-5 shrink-0 text-ink-3 transition ${extraOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {extraOpen && (
+              <div className="space-y-6 border-t border-line p-4">
+                <div>
+                  <label htmlFor="eventDate" className="field-label">
+                    {c.fEventDate}
+                  </label>
+                  <input id="eventDate" type="date" min={today()} className="input" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+                  <p className="mt-1 text-xs text-ink-3">{c.fEventDateHint}</p>
+                </div>
+              <div>
+                <label htmlFor="story" className="field-label">
+                  <span>
+                    {c.fStory} <span className="font-normal text-ink-3">· {t.common.optional}</span>
+                  </span>
+                  <span className="text-xs font-medium text-ink-3">
+                    {description.length}/{LIMITS.descriptionMax}
+                  </span>
+                </label>
+                <textarea
+                  id="story"
+                  rows={3}
+                  className="input resize-none"
+                  value={description}
+                  maxLength={LIMITS.descriptionMax}
+                  placeholder={c.fStoryPh}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
+
+              <CoverPicker value={cover} onChange={setCover} showError={errors.has('iconUrl')} />
+              </div>
+            )}
           </div>
 
-          <CoverPicker value={cover} onChange={setCover} showError={errors.has('iconUrl')} />
-
-          <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 text-base">
-            {loading ? <Spinner /> : <Gift className="h-5 w-5" />}
-            {loading ? c.submitting : c.submit}
-          </button>
+          {!(pending && !userId && authReady) && (
+            <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 text-base">
+              {loading ? <Spinner /> : <Gift className="h-5 w-5" />}
+              {loading ? c.submitting : c.submit}
+            </button>
+          )}
         </form>
+
+        {/* Отдельно от формы вишлиста: вложенные формы в HTML не работают. */}
+        {pending && !userId && authReady && (
+          <div ref={loginRef} className="card mt-4 border-2 border-brand/30 p-5 sm:p-7">
+            <p className="flex items-center gap-2 text-base font-bold">
+              <Mail className="h-5 w-5 text-brand" />
+              {c.loginTitle}
+            </p>
+            <p className="mb-4 mt-1 text-sm text-ink-2">{c.loginDesc}</p>
+            <LoginForm />
+          </div>
+        )}
       </div>
 
       {/* Живое превью */}
@@ -393,10 +563,5 @@ function CreateForm() {
 }
 
 export default function CreateWishPage() {
-  const { t } = useLanguage();
-  return (
-    <AuthGate prompt={t.auth.gateCreate}>
-      <CreateForm />
-    </AuthGate>
-  );
+  return <CreateForm />;
 }

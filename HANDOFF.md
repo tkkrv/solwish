@@ -20,6 +20,13 @@ State of the project for the next working session (December 2026). Read `AGENTS.
 - Supabase project `solwish` (the old Colosseum project `SolWishjbs` is not used).
 - Local folder on the owner's PC: `C:\Users\aitol\solwish` (Git Bash). Never commit `.env.local`.
 
+## UX flow (December 2026 simplification)
+
+- **Create:** the form is open without sign-in; the draft is kept in `localStorage` (`solwish_create_draft`). Email is asked only after «Создать вишлист»; after sign-in (code or link in the same browser) the wishlist is created automatically. Date, story and cover are under «Дополнительно».
+- **Product link autofill:** pasting a link into a gift fills empty name/price via `GET /api/product?url=` (`src/lib/server/product.ts`: SSRF guard, 6 s timeout, 1.5 MB cap; parser `src/lib/product-parse.ts`: JSON-LD Product, og/product:price meta, microdata, fallback name from the URL). Price is filled only if the store currency matches the wishlist currency (or is unknown). Not verified against live Kaspi (blocked from the dev sandbox) — Kaspi may block server requests; then only the name from the URL is filled.
+- **Friend:** one «Подарить» button per item → «Куплю сам(а)» (reservation) or «Переведу деньги» (transfer panel with the item and its remaining amount preselected). The transfer is one screen: item, amount, payout details with copy buttons, name, card, «Я перевёл(а) · сумма». Joint gift / hide name are under «Ещё».
+- **Ready screen:** «Отправить друзьям» (system share) + copy link; messengers, QR and poster under «Ещё способы».
+
 ## Data model (see `supabase/migrations`)
 
 - `wishes`: `goal_currency` + `goal_fiat`, `items` jsonb (`{id:"i1",title,goal,url?}`), `payout` jsonb (`{kaspi,card,holder,note}`), `owner_id` → `auth.users`, `closed`, `event_date`. Legacy columns `amount_sol`, `recipient_wallet`, `creator_wallet` are nullable leftovers.
@@ -48,4 +55,4 @@ Browser `supabase-js` (implicit flow, `detectSessionInUrl`) only for sign-in; AP
 
 ## Checks
 
-`npm run typecheck` (= `next typegen && tsc --noEmit`), `npm run lint`, `npm run build`. End-to-end tests with a local Postgres and a mock Supabase: `tests/e2e/README.md`.
+`npm run typecheck` (= `next typegen && tsc --noEmit`), `npm run lint`, `npm run build`. Unit: `node --experimental-strip-types tests/unit/product-parse.test.ts`. End-to-end tests with a local Postgres and a mock Supabase: `tests/e2e/README.md`.

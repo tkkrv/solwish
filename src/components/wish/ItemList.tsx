@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { BookmarkCheck, ExternalLink, Gift, HandCoins, X } from 'lucide-react';
+import { BookmarkCheck, ExternalLink, Gift, HandCoins, ShoppingBag, X } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
 import { LIMITS } from '@/lib/config';
@@ -22,7 +22,8 @@ function hostOf(url: string): string {
 }
 
 /**
- * Список желаний: цена, сколько собрано, ссылка на товар и бронь «Я дарю это».
+ * Список желаний: цена, сколько собрано, ссылка на товар и одна кнопка «Подарить»:
+ * «Куплю сам(а)» — бронь (никто не купит второй такой же), «Переведу деньги» — форма перевода с этим подарком.
  * Бронь отменяет тот, кто бронировал (токен в его браузере), или владелец.
  */
 export default function ItemList({
@@ -48,6 +49,7 @@ export default function ItemList({
   const [openId, setOpenId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [choice, setChoice] = useState<'buy' | null>(null);
   const nameCheck = checkText(name);
 
   const submit = async (e: React.FormEvent, itemId: string) => {
@@ -121,48 +123,94 @@ export default function ItemList({
                     )}
                   </>
                 ) : (
-                  !wish.closed && (
-                    <>
-                      <button
-                        type="button"
-                        aria-expanded={openId === it.id}
-                        onClick={() => setOpenId((v) => (v === it.id ? null : it.id))}
-                        className="btn-secondary px-3 py-1.5 text-sm"
-                      >
-                        <Gift className="h-4 w-4" />
-                        {w.reserve}
-                      </button>
-                      <button type="button" onClick={() => onChipIn(it.id)} className="btn-ghost px-3 py-1.5 text-sm">
-                        <HandCoins className="h-4 w-4" />
-                        {w.chipIn}
-                      </button>
-                    </>
+                  !wish.closed &&
+                  openId !== it.id && (
+                    <button
+                      type="button"
+                      aria-expanded={false}
+                      onClick={() => {
+                        setOpenId(it.id);
+                        setChoice(null);
+                      }}
+                      className="btn-secondary px-4 py-1.5 text-sm"
+                    >
+                      <Gift className="h-4 w-4" />
+                      {w.give}
+                    </button>
                   )
                 )}
               </div>
 
               {openId === it.id && !res && (
-                <form onSubmit={(e) => submit(e, it.id)} className="mt-3 space-y-2 rounded-xl bg-canvas p-3">
-                  <p className="text-xs text-ink-2">{w.reserveHint}</p>
-                  <label htmlFor={`res-${it.id}`} className="sr-only">
-                    {w.reserveName}
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      id={`res-${it.id}`}
-                      autoFocus
-                      className={`input flex-1 py-2 ${!nameCheck.ok ? 'input-error' : ''}`}
-                      maxLength={LIMITS.nameMax}
-                      value={name}
-                      placeholder={w.reserveName}
-                      onChange={(e) => setName(e.target.value)}
-                    />
-                    <button type="submit" disabled={!name.trim() || !nameCheck.ok || busy === it.id} className="btn-primary px-4 py-2 text-sm">
-                      {busy === it.id ? <Spinner /> : <Gift className="h-4 w-4" />}
-                      {w.reserve}
-                    </button>
-                  </div>
-                </form>
+                <div className="mt-3 rounded-xl bg-canvas p-3">
+                  {choice !== 'buy' ? (
+                    <>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <p className="text-sm font-bold">{w.giveHow}</p>
+                        <button
+                          type="button"
+                          aria-label={t.common.close}
+                          onClick={() => setOpenId(null)}
+                          className="text-ink-3 hover:text-ink"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => setChoice('buy')}
+                          className="rounded-xl border border-line bg-surface p-3 text-left transition hover:border-brand"
+                        >
+                          <span className="flex items-center gap-1.5 text-sm font-bold">
+                            <ShoppingBag className="h-4 w-4 text-brand" />
+                            {w.giveBuy}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-ink-2">{w.giveBuyHint}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenId(null);
+                            onChipIn(it.id);
+                          }}
+                          className="rounded-xl border border-line bg-surface p-3 text-left transition hover:border-brand"
+                        >
+                          <span className="flex items-center gap-1.5 text-sm font-bold">
+                            <HandCoins className="h-4 w-4 text-brand" />
+                            {w.giveMoney}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-ink-2">{w.giveMoneyHint}</span>
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <form onSubmit={(e) => submit(e, it.id)} className="space-y-2">
+                      <p className="text-xs text-ink-2">{w.reserveHint}</p>
+                      <label htmlFor={`res-${it.id}`} className="sr-only">
+                        {w.reserveName}
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          id={`res-${it.id}`}
+                          autoFocus
+                          className={`input min-w-0 flex-1 py-2 ${!nameCheck.ok ? 'input-error' : ''}`}
+                          maxLength={LIMITS.nameMax}
+                          value={name}
+                          placeholder={w.reserveName}
+                          onChange={(e) => setName(e.target.value)}
+                        />
+                        <button type="submit" disabled={!name.trim() || !nameCheck.ok || busy === it.id} className="btn-primary px-4 py-2 text-sm">
+                          {busy === it.id ? <Spinner /> : <BookmarkCheck className="h-4 w-4" />}
+                          {w.reserveCta}
+                        </button>
+                      </div>
+                      <button type="button" onClick={() => setChoice(null)} className="text-xs font-semibold text-ink-3 hover:text-ink">
+                        ← {w.giveBack}
+                      </button>
+                    </form>
+                  )}
+                </div>
               )}
             </li>
           );

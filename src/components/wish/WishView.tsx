@@ -176,6 +176,7 @@ export default function WishView({ wish, demoData }: { wish: Wish; demoData?: Da
         <ContributePanel
           wish={wish}
           remaining={remaining}
+          perItem={progress.perItem}
           itemId={itemId}
           onItemChange={setItemId}
           onSent={onSent}

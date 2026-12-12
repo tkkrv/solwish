@@ -49,7 +49,7 @@ function HeroPreview() {
           <div className="space-y-2 border-t border-line pt-3 text-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold">{demo.item}</span>
-              <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand">{t.wish.reserve}</span>
+              <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand">{t.wish.give}</span>
             </div>
             <div className="flex items-center justify-between gap-2 text-ink-3">
               <span className="font-semibold line-through decoration-ink-3/50">{demo.taken}</span>

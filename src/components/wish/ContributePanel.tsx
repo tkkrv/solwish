@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, CircleCheck, CreditCard, Gift, Info, Lock, MessageSquareText, Phone, Send, Sparkles, UserRound, Users } from 'lucide-react';
+import { ArrowRight, ChevronDown, CircleCheck, CreditCard, Info, Lock, MessageSquareText, Phone, Send, Sparkles, UserRound, Users } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
 import { LIMITS } from '@/lib/config';
@@ -20,7 +20,7 @@ import type { Contribution, Wish } from '@/lib/types';
 
 type Tone = 'warm' | 'funny' | 'formal' | 'short';
 const TONES: Tone[] = ['warm', 'funny', 'formal', 'short'];
-type Step = 'form' | 'pay' | 'done';
+type Step = 'form' | 'done';
 
 /** Строка реквизита с кнопкой «Копировать». */
 function PayRow({ icon: Icon, label, value, copy = true }: { icon: typeof Phone; label: string; value: string; copy?: boolean }) {
@@ -37,13 +37,14 @@ function PayRow({ icon: Icon, label, value, copy = true }: { icon: typeof Phone;
 }
 
 /**
- * Подарок деньгами без эквайринга:
- * 1) сумма, на что, имя и открытка → 2) реквизиты получателя, друг переводит сам → 3) «Я перевёл(а)».
+ * Подарок деньгами без эквайринга, один экран:
+ * на что и сколько → реквизиты получателя (друг переводит сам) → имя и открытка → «Я перевёл(а)».
  * Получатель подтверждает поступление на странице управления или в Telegram.
  */
 export default function ContributePanel({
   wish,
   remaining,
+  perItem = {},
   itemId,
   onItemChange,
   onSent,
@@ -51,6 +52,8 @@ export default function ContributePanel({
 }: {
   wish: Wish;
   remaining: number;
+  /** Сколько уже подтверждено по каждому подарку — чтобы предложить «закрыть остаток». */
+  perItem?: Record<string, number>;
   itemId: string;
   onItemChange: (id: string) => void;
   onSent: (c: Contribution) => void;
@@ -66,7 +69,8 @@ export default function ContributePanel({
 
   const item = wish.items.find((i) => i.id === itemId);
   const base = item ? item.goal : wish.goal;
-  const presets = suggestedAmounts(base, item ? base : remaining);
+  const itemLeft = item ? Math.max(item.goal - (perItem[item.id] ?? 0), 0) : 0;
+  const presets = suggestedAmounts(base, item ? itemLeft || base : remaining);
 
   const [step, setStep] = useState<Step>('form');
   const [amount, setAmount] = useState<number | null>(null);
@@ -78,6 +82,18 @@ export default function ContributePanel({
   const href = useLocationHref();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  // Выбрали подарок в списке («Переведу деньги») — сразу подставляем его оставшуюся стоимость.
+  const [shownItem, setShownItem] = useState(itemId);
+  if (shownItem !== itemId) {
+    setShownItem(itemId);
+    const left = Math.round(itemLeft || base);
+    if (item && left >= LIMITS.minGift && left <= LIMITS.maxGift) {
+      setAmount(left);
+      setCustom('');
+    }
+  }
   const [sent, setSent] = useState<Contribution | null>(null);
 
   const [aiEnabled, setAiEnabled] = useState(false);
@@ -104,7 +120,6 @@ export default function ContributePanel({
   const transferNote = fmt(g.transferNoteText, { title: wish.title }).slice(0, 60);
   const pageUrl = href ? href.split('#')[0].split('?')[0] : '';
   const groupChat = fmt(g.groupChatText, { name: recipient, title: wish.title, url: pageUrl });
-  const freeItems = wish.items.length > 0 && !itemId;
   const messageLeft = LIMITS.messageMax - message.length;
 
   const suggest = async (tone: Tone) => {
@@ -129,30 +144,20 @@ export default function ContributePanel({
     }
   };
 
-  const toPay = async () => {
+  const confirmSent = async () => {
     if (!canNext) return;
-    // Если AI включён — проверка смысла текста (грубые слова словарь уже поймал).
-    if (aiEnabled && message.trim() && !demo) {
-      setBusy(true);
-      try {
-        const mod = await fetchJson<{ ok: boolean }>('/api/ai/moderate', { method: 'POST', ...jsonBody({ texts: [name, message] }) });
+    setBusy(true);
+    try {
+      // Если AI включён — проверка смысла текста (грубые слова словарь уже поймал).
+      if (aiEnabled && message.trim() && !demo) {
+        const mod = await fetchJson<{ ok: boolean }>('/api/ai/moderate', { method: 'POST', ...jsonBody({ texts: [name, message] }) }).catch(
+          () => ({ ok: true })
+        );
         if (!mod.ok) {
           toast(g.modAi);
           return;
         }
-      } catch {
-        // сервер всё равно проверит при сохранении
-      } finally {
-        setBusy(false);
       }
-    }
-    setStep('pay');
-    window.requestAnimationFrame(() => document.getElementById('gift')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  };
-
-  const confirmSent = async () => {
-    setBusy(true);
-    try {
       let contribution: Contribution;
       if (demo) {
         await new Promise((r) => setTimeout(r, 700));
@@ -200,6 +205,7 @@ export default function ContributePanel({
     setMessage('');
     setGroup(false);
     setGroupSize('');
+    setMoreOpen(false);
     setSent(null);
     setAiOptions([]);
   };
@@ -239,55 +245,12 @@ export default function ContributePanel({
     );
   }
 
-  // ---------- 2. Реквизиты ----------
-  if (step === 'pay') {
-    const p = wish.payout;
-    return (
-      <div id="gift" className="card scroll-mt-24 animate-fade-up p-5 sm:p-6">
-        <button type="button" onClick={() => setStep('form')} className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink">
-          <ArrowLeft className="h-4 w-4" />
-          {g.notYet}
-        </button>
-        <h2 className="text-xl font-extrabold">{fmt(g.step2Title, { amount: money(value) })}</h2>
-        <p className="mt-1.5 text-sm text-ink-2">{fmt(g.step2Desc, { name: recipient })}</p>
-
-        <div className="mt-4 space-y-2">
-          <PayRow icon={Gift} label={t.give.amount} value={String(value)} />
-          {p.kaspi && <PayRow icon={Phone} label={g.kaspi} value={p.kaspi} />}
-          {p.card && <PayRow icon={CreditCard} label={g.card} value={p.card} />}
-          {p.holder && <PayRow icon={UserRound} label={g.holder} value={p.holder} copy={false} />}
-          {p.note && <PayRow icon={Info} label={g.note} value={p.note} copy={false} />}
-          <PayRow icon={MessageSquareText} label={g.transferNote} value={transferNote} />
-        </div>
-        <p className="mt-1.5 text-xs text-ink-3">{g.transferNoteHint}</p>
-
-        <button type="button" disabled={busy} onClick={confirmSent} className="btn-primary mt-5 w-full py-3.5 text-base">
-          {busy ? <Spinner /> : <Send className="h-5 w-5" />}
-          {busy ? g.sending : g.sent}
-        </button>
-        <p className="mt-2 text-center text-xs text-ink-3">{fmt(g.honest, { name: recipient })}</p>
-        {demo && <p className="mt-3 rounded-xl bg-brand-soft px-3 py-2 text-center text-xs font-semibold text-brand">{g.demoNote}</p>}
-      </div>
-    );
-  }
-
   // ---------- 1. Сумма и открытка ----------
+  const p = wish.payout;
   return (
     <div id="gift" className="card scroll-mt-24 p-5 sm:p-6">
       <h2 className="text-xl font-extrabold">{g.title}</h2>
-
-      {freeItems && (
-        <p className="mt-3 rounded-xl bg-mint-soft px-3 py-2.5 text-sm text-ink-2">
-          {g.reserveFirst}{' '}
-          <button
-            type="button"
-            onClick={() => document.getElementById('wish-items')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className="font-semibold text-mint hover:underline"
-          >
-            {g.reserveFirstCta} ↑
-          </button>
-        </p>
-      )}
+      <p className="mt-1.5 text-sm text-ink-2">{fmt(g.step2Desc, { name: recipient })}</p>
 
       {wish.items.length > 0 && (
         <div className="mt-4">
@@ -347,6 +310,18 @@ export default function ContributePanel({
       </fieldset>
 
       <div className="mt-4">
+        <p className="field-label">{amountValid ? fmt(g.step2Title, { amount: money(value) }) : g.howTo}</p>
+        <div className="space-y-2">
+          {p.kaspi && <PayRow icon={Phone} label={g.kaspi} value={p.kaspi} />}
+          {p.card && <PayRow icon={CreditCard} label={g.card} value={p.card} />}
+          {p.holder && <PayRow icon={UserRound} label={g.holder} value={p.holder} copy={false} />}
+          {p.note && <PayRow icon={Info} label={g.note} value={p.note} copy={false} />}
+          <PayRow icon={MessageSquareText} label={g.transferNote} value={transferNote} />
+        </div>
+        <p className="mt-1.5 text-xs text-ink-3">{g.transferNoteHint}</p>
+      </div>
+
+      <div className="mt-4">
         <label htmlFor="gift-name" className="field-label">
           {g.yourName}
         </label>
@@ -358,53 +333,66 @@ export default function ContributePanel({
           placeholder={group ? g.groupNamePh : g.yourNamePh}
           onChange={(e) => setName(e.target.value)}
         />
-        <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-ink-2">
-          <input
-            type="checkbox"
-            checked={group}
-            onChange={(e) => setGroup(e.target.checked)}
-            className="h-4 w-4 rounded border-line-strong accent-brand"
-          />
-          <Users className="h-4 w-4 text-ink-3" />
-          {g.groupToggle}
-        </label>
-        {group && (
-          <div className="mt-2 space-y-2 rounded-xl border border-line bg-canvas p-3">
-            <p className="text-xs text-ink-2">{fmt(g.groupHint, { name: recipient })}</p>
-            <div className="flex items-center gap-2">
-              <label htmlFor="gift-group" className="text-sm font-semibold">
-                {g.groupSize}
-              </label>
-              <input
-                id="gift-group"
-                type="number"
-                inputMode="numeric"
-                min={2}
-                max={LIMITS.groupMax}
-                className={`input w-24 py-1.5 font-mono ${groupSize && !groupValid ? 'input-error' : ''}`}
-                value={groupSize}
-                onChange={(e) => setGroupSize(e.target.value)}
-              />
-            </div>
-            <div>
-              <p className="mb-1 text-xs font-semibold text-ink-3">{g.groupChatTitle}</p>
-              <div className="rounded-lg bg-surface p-2.5 text-xs text-ink-2">
-                <p className="whitespace-pre-line break-words">{groupChat}</p>
-                <CopyButton value={groupChat} className="btn-secondary mt-2 px-2.5 py-1 text-xs" />
+        {moreOpen || group || anonymous ? (
+          <div className="mt-1">
+          <label className="mt-2 flex cursor-pointer items-center gap-2 text-sm text-ink-2">
+            <input
+              type="checkbox"
+              checked={group}
+              onChange={(e) => setGroup(e.target.checked)}
+              className="h-4 w-4 rounded border-line-strong accent-brand"
+            />
+            <Users className="h-4 w-4 text-ink-3" />
+            {g.groupToggle}
+          </label>
+          {group && (
+            <div className="mt-2 space-y-2 rounded-xl border border-line bg-canvas p-3">
+              <p className="text-xs text-ink-2">{fmt(g.groupHint, { name: recipient })}</p>
+              <div className="flex items-center gap-2">
+                <label htmlFor="gift-group" className="text-sm font-semibold">
+                  {g.groupSize}
+                </label>
+                <input
+                  id="gift-group"
+                  type="number"
+                  inputMode="numeric"
+                  min={2}
+                  max={LIMITS.groupMax}
+                  className={`input w-24 py-1.5 font-mono ${groupSize && !groupValid ? 'input-error' : ''}`}
+                  value={groupSize}
+                  onChange={(e) => setGroupSize(e.target.value)}
+                />
+              </div>
+              <div>
+                <p className="mb-1 text-xs font-semibold text-ink-3">{g.groupChatTitle}</p>
+                <div className="rounded-lg bg-surface p-2.5 text-xs text-ink-2">
+                  <p className="whitespace-pre-line break-words">{groupChat}</p>
+                  <CopyButton value={groupChat} className="btn-secondary mt-2 px-2.5 py-1 text-xs" />
+                </div>
               </div>
             </div>
+          )}
+          <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-sm text-ink-2">
+            <input
+              type="checkbox"
+              checked={anonymous}
+              onChange={(e) => setAnonymous(e.target.checked)}
+              className="h-4 w-4 rounded border-line-strong accent-brand"
+            />
+            {g.anonymousToggle}
+          </label>
+          {anonymous && <p className="mt-1 text-xs text-ink-3">{fmt(g.anonymousHint, { name: recipient })}</p>}
           </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-ink-3 hover:text-ink"
+          >
+            <ChevronDown className="h-4 w-4" />
+            {g.more}
+          </button>
         )}
-        <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-sm text-ink-2">
-          <input
-            type="checkbox"
-            checked={anonymous}
-            onChange={(e) => setAnonymous(e.target.checked)}
-            className="h-4 w-4 rounded border-line-strong accent-brand"
-          />
-          {g.anonymousToggle}
-        </label>
-        {anonymous && <p className="mt-1 text-xs text-ink-3">{fmt(g.anonymousHint, { name: recipient })}</p>}
       </div>
 
       <div className="mt-4">
@@ -484,10 +472,12 @@ export default function ContributePanel({
         )}
       </div>
 
-      <button type="button" disabled={!canNext || busy} onClick={toPay} className="btn-primary mt-5 w-full py-3.5 text-base">
-        {busy ? <Spinner /> : <ArrowRight className="h-5 w-5" />}
-        {amountValid ? `${g.next} · ${money(value)}` : g.next}
+      <button type="button" disabled={!canNext || busy} onClick={confirmSent} className="btn-primary mt-5 w-full py-3.5 text-base">
+        {busy ? <Spinner /> : <Send className="h-5 w-5" />}
+        {busy ? g.sending : amountValid ? `${g.sent} · ${money(value)}` : g.sent}
       </button>
+      <p className="mt-2 text-center text-xs text-ink-3">{fmt(g.honest, { name: recipient })}</p>
+      {demo && <p className="mt-3 rounded-xl bg-brand-soft px-3 py-2 text-center text-xs font-semibold text-brand">{g.demoNote}</p>}
     </div>
   );
 }

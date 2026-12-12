@@ -1,7 +1,9 @@
 'use client';
 
-import { ImagePlus, Link2, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { ImagePlus, Link2, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Spinner from '@/components/ui/Spinner';
+import type { ProductInfo } from '@/lib/product-parse';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
 import { LIMITS } from '@/lib/config';
@@ -20,6 +22,8 @@ export interface DraftItem {
   goal: string;
   url: string;
 }
+
+type LookupState = { status: 'idle' | 'loading' | 'ok' | 'title' | 'currency' | 'fail'; currency?: string };
 
 export const emptyItem = (): DraftItem => ({ key: `n${Date.now()}${Math.random().toString(36).slice(2, 6)}`, title: '', goal: '', url: '' });
 
@@ -63,12 +67,96 @@ export function ItemsEditor({
   const total = itemsTotal(items);
   const update = (key: string, patch: Partial<DraftItem>) => setItems((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x)));
 
+  const [lookup, setLookup] = useState<Record<string, LookupState>>({});
+  const asked = useRef<Record<string, string>>({});
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  /** Ссылка на товар → название и цена (только в пустые поля, вписанное руками не трогаем). */
+  const fetchProduct = useCallback(
+    async (key: string, url: string) => {
+      if (!URL_RE.test(url) || asked.current[key] === url) return;
+      asked.current[key] = url;
+      setLookup((s) => ({ ...s, [key]: { status: 'loading' } }));
+      try {
+        const res = await fetch(`/api/product?url=${encodeURIComponent(url)}`);
+        if (!res.ok) throw new Error(String(res.status));
+        const { product } = (await res.json()) as { product: ProductInfo };
+        if (asked.current[key] !== url) return;
+        const priceFits = Boolean(product.price) && (!product.currency || product.currency === currency);
+        const cur = itemsRef.current.find((x) => x.key === key);
+        const patch: Partial<DraftItem> = {};
+        if (cur && !cur.title.trim() && product.title) patch.title = product.title.slice(0, LIMITS.itemTitleMax);
+        if (cur && !cur.goal && priceFits) patch.goal = String(Math.round(product.price!));
+        setItems((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+        setLookup((s) => ({
+          ...s,
+          [key]: {
+            status: priceFits ? 'ok' : product.price && !priceFits ? 'currency' : product.title ? 'title' : 'fail',
+            currency: product.currency ?? undefined,
+          },
+        }));
+      } catch {
+        if (asked.current[key] === url) setLookup((s) => ({ ...s, [key]: { status: 'fail' } }));
+      }
+    },
+    [currency, setItems]
+  );
+
+  const onUrl = (key: string, url: string) => {
+    update(key, { url });
+    clearTimeout(timers.current[key]);
+    const v = url.trim();
+    if (!URL_RE.test(v)) {
+      setLookup((s) => ({ ...s, [key]: { status: 'idle' } }));
+      return;
+    }
+    timers.current[key] = setTimeout(() => fetchProduct(key, v), 500);
+  };
+
   return (
     <div className="space-y-3">
       {items.map((it, idx) => {
         const bad = showErrors && itemInvalid(it);
+        const lk = lookup[it.key]?.status ?? 'idle';
         return (
           <div key={it.key} className={`space-y-2 rounded-2xl border p-3 ${bad ? 'border-danger/40' : 'border-line'}`}>
+            <div>
+              <div className="relative">
+                {lk === 'loading' ? (
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-brand">
+                    <Spinner />
+                  </span>
+                ) : (
+                  <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
+                )}
+                <input
+                  aria-label={c.itemUrl}
+                  type="url"
+                  inputMode="url"
+                  className={`input py-2 pl-9 text-sm ${bad && it.url.trim() && !URL_RE.test(it.url.trim()) ? 'input-error' : ''}`}
+                  value={it.url}
+                  maxLength={LIMITS.urlMax}
+                  placeholder={c.itemUrlAuto}
+                  onChange={(e) => onUrl(it.key, e.target.value)}
+                />
+              </div>
+              {lk !== 'idle' && lk !== 'loading' && (
+                <p className={`mt-1 inline-flex items-center gap-1 text-xs font-medium ${lk === 'ok' ? 'text-mint' : 'text-ink-3'}`}>
+                  {lk === 'ok' && <Sparkles className="h-3.5 w-3.5" />}
+                  {lk === 'ok'
+                    ? c.autoOk
+                    : lk === 'title'
+                      ? c.autoTitleOnly
+                      : lk === 'currency'
+                        ? fmt(c.autoCurrency, { currency: lookup[it.key]?.currency ?? '' })
+                        : c.autoFail}
+                </p>
+              )}
+            </div>
             <div className="flex gap-2">
               <input
                 aria-label={`${c.itemTitlePh} ${idx + 1}`}
@@ -103,19 +191,6 @@ export function ItemsEditor({
               >
                 <Trash2 className="h-4 w-4" />
               </button>
-            </div>
-            <div className="relative">
-              <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" />
-              <input
-                aria-label={c.itemUrl}
-                type="url"
-                inputMode="url"
-                className={`input py-2 pl-9 text-sm ${bad && it.url.trim() && !URL_RE.test(it.url.trim()) ? 'input-error' : ''}`}
-                value={it.url}
-                maxLength={LIMITS.urlMax}
-                placeholder={`${c.itemUrl} · ${t.common.optional}`}
-                onChange={(e) => update(it.key, { url: e.target.value })}
-              />
             </div>
           </div>
         );

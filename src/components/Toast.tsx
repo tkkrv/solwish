@@ -11,6 +11,7 @@ interface ToastItem {
 }
 
 const ToastContext = createContext<(text: string, kind?: ToastKind) => void>(() => {});
+const ToastClearContext = createContext<() => void>(() => {});
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
@@ -21,9 +22,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setTimeout(() => setItems((list) => list.filter((t) => t.id !== id)), 6000);
   }, []);
 
+  const clear = useCallback(() => setItems([]), []);
+
   return (
     <ToastContext.Provider value={push}>
-      {children}
+      <ToastClearContext.Provider value={clear}>{children}</ToastClearContext.Provider>
       <div
         aria-live="polite"
         className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4"
@@ -61,4 +64,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
 export function useToast() {
   return useContext(ToastContext);
+}
+
+/** Убрать все уведомления — например, старые ошибки формы после успешного сохранения. */
+export function useClearToasts() {
+  return useContext(ToastClearContext);
 }

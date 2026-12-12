@@ -25,7 +25,7 @@ npx next build && npx next start -p 3100 &
 # 4. Tests
 node tests/e2e/api.mjs      # API: auth, ownership, contributions, reservations, cards, pages
 node tests/e2e/api2.mjs     # limits, auto-close, joint gifts, senders count (uses psql)
-node tests/e2e/ui.cjs       # Playwright: login → create → reserve → give → confirm → card → my → demo
+node tests/e2e/ui.cjs       # Playwright: create (email at the end, draft) → reserve → give → confirm → card → my → demo
 node tests/e2e/ui2.cjs      # Playwright: joint gift, transfer comment, CSV, printable report
 ```
 

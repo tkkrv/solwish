@@ -1,11 +1,11 @@
-# SolWish beta — что изменилось и как запустить
+# SolWish — заметки по версиям и запуску
 
-Эта папка — копия проекта для дальнейшей разработки. Исходный `solwish` (сборка для Colosseum) не менялся.
+Основная и единственная версия проекта: репозиторий `tkkrv/solwish`, проект `solwish` в Vercel (домен solwish.com), проект `solwish` в Supabase. Сборка для Colosseum удалена.
 
 ## Запуск (Windows, PowerShell или терминал VS Code)
 
 ```bash
-cd C:\Users\aitol\solwish-beta
+cd C:\Users\aitol\solwish
 npm install
 copy .env.example .env.local
 npm run dev
@@ -15,13 +15,10 @@ npm run dev
 
 ## Обязательно перед первым запуском
 
-1. **База данных.** Создайте в Supabase **отдельный проект** для beta и выполните в SQL Editor файл `supabase/migrations/0001_wishes.sql`.
-   Почему отдельный: миграция включает защиту RLS. Если включить её в общей базе, версия для Colosseum перестанет создавать вишлисты.
+1. **База данных.** В проекте Supabase выполните в SQL Editor по порядку все файлы из `supabase/migrations/` (0001, 0002, …). Повторный запуск безопасен.
 2. **Ключи в `.env.local`:** `NEXT_PUBLIC_SUPABASE_URL` и `SUPABASE_SERVICE_ROLE_KEY` (Project Settings → API → service_role).
    Ключ service_role нельзя называть с префиксом `NEXT_PUBLIC_`, иначе он попадёт в браузер.
-3. **Деплой.** Создайте на Vercel **новый проект** для этой папки (`vercel` → «Link to existing project? No»).
-   Папку `.vercel` из оригинала я не копировал специально: иначе деплой beta перезаписал бы демо для Colosseum.
-4. **Git.** История git не копировалась. Вариант: `git init` и новый репозиторий `solwish-beta`, либо ветка `beta` в старом репозитории.
+3. **Деплой.** Проект `solwish` в Vercel подключён к `tkkrv/solwish`: каждый `git push` в main выкатывает сайт на solwish.com. Адреса www.solwish.com и solwish-beta.vercel.app перенаправляются на solwish.com (308).
 
 ## Версия 0.5.1: Telegram-бот
 
@@ -87,21 +84,13 @@ Supabase → SQL Editor → выполните `supabase/migrations/0002_wishes_
 
 ### Настройка Telegram-уведомлений (необязательно)
 
-1. В @BotFather создайте **отдельного** бота для beta (`/newbot`), например `SolWishBetaBot`. Бот основной версии не трогайте: webhook перехватит все его сообщения.
+1. Бот — @Sol_Wish_bot (токен в @BotFather).
 2. В Vercel → Settings → Environment Variables добавьте:
    - `TELEGRAM_BOT_TOKEN` — токен от BotFather;
    - `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` — имя бота без `@`;
    - `TELEGRAM_WEBHOOK_SECRET` — любая длинная случайная строка.
 3. Сделайте Redeploy.
-4. Один раз подключите webhook (в Git Bash, подставьте свои значения):
-
-   ```bash
-   curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \
-     -d "url=https://solwish-beta.vercel.app/api/telegram/webhook" \
-     -d "secret_token=<TELEGRAM_WEBHOOK_SECRET>"
-   ```
-
-   Ответ должен быть `{"ok":true,...}`.
+4. Один раз откройте в браузере `https://solwish.com/api/telegram/setup?key=<CRON_SECRET>` — подключится webhook, меню и описание бота. Ответ должен содержать `"ok": true`.
 5. На сайте: «Мои вишлисты» → «Подключить Telegram» → подпись в кошельке → откроется бот → Start.
 
 Уведомление приходит, когда кто-то открывает страницу вишлиста или «Мои вишлисты» (сервер проверяет блокчейн на новые подарки). Без отдельного сервиса-наблюдателя это может быть не мгновенно, если страницу никто не открывает.

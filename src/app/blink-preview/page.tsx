@@ -30,7 +30,7 @@ export default function BlinkPreviewPage() {
 
   const origin = href ? new URL(href).origin : '';
   const fromQuery = href ? new URL(href).searchParams.get('url') || '' : '';
-  const example = `${origin || 'https://solwish-beta.vercel.app'}/w/wish_…`;
+  const example = `${origin || 'https://solwish.com'}/w/wish_…`;
 
   const [input, setInput] = useState('');
   const [target, setTarget] = useState<string | null>(null);

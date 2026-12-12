@@ -12,7 +12,7 @@ export class DatabaseNotConfiguredError extends Error {
 /**
  * Серверный клиент Supabase. Браузер к базе напрямую больше не ходит.
  * Предпочитаем service-role ключ (при включённом RLS anon может только читать).
- * Anon-ключ остаётся запасным вариантом, чтобы beta запускалась на старой базе.
+ * Anon-ключ остаётся запасным вариантом для базы без настроенного service_role.
  */
 export function getSupabase(): SupabaseClient {
   if (client) return client;

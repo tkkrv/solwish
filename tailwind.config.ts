@@ -1,6 +1,6 @@
 import type { Config } from 'tailwindcss';
 
-/** Дизайн-токены SolWish beta: светлая, спокойная палитра в духе TipLink + акценты Solana. */
+/** Дизайн-токены SolWish: светлая, спокойная палитра в духе TipLink + акценты Solana. */
 const config: Config = {
   content: ['./src/**/*.{js,ts,jsx,tsx,mdx}'],
   theme: {

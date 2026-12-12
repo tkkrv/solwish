@@ -31,9 +31,6 @@ export default function Logo() {
       <LogoMark />
       <span className="text-lg font-extrabold tracking-tight text-ink">
         SolWish
-        <span className="ml-1.5 rounded-md bg-brand-soft px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wider text-brand">
-          beta
-        </span>
       </span>
     </Link>
   );

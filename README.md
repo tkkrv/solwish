@@ -1,9 +1,9 @@
-# SolWish (beta)
+# SolWish
 
 > Flowers fade. SolWish stays.
 > Zero-fee P2P gifting on Solana: wishlists, gift links and greeting cards that live on-chain forever.
 
-**Status:** public beta on **Solana Devnet**. The Colosseum submission build lives in a separate repository/deployment and is not affected by this beta.
+**Status:** open beta on **Solana Devnet** at [solwish.com](https://solwish.com) (try [the demo](https://solwish.com/demo), no wallet needed). First presented at the Colosseum hackathon; this repository is now the main and only version.
 
 ## What it does
 

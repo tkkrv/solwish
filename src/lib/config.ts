@@ -1,6 +1,6 @@
 import { clusterApiUrl, PublicKey } from '@solana/web3.js';
 
-/** Сеть, в которой работает beta. Меняется одной переменной окружения. */
+/** Сеть, в которой работает сайт (сейчас devnet). Меняется одной переменной окружения. */
 export const NETWORK = (process.env.NEXT_PUBLIC_SOLANA_NETWORK || 'devnet') as
   | 'devnet'
   | 'testnet'

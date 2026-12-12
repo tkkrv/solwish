@@ -165,3 +165,59 @@ export function parseProduct(html: string, url: string): ProductInfo | null {
   const title = titleFromUrl(url);
   return title ? { title, price: null, currency: null, source: 'url' } : null;
 }
+
+const TRACKING = /^(utm_[a-z]+|gclid|gbraid|wbraid|fbclid|yclid|_openstat|srsltid|ref_?src|from)$/i;
+
+/**
+ * Ссылка как её вставили → аккуратная: добавляем https:// («kaspi.kz/shop/…»), убираем рекламные метки
+ * (utm, gclid…), чтобы ссылка была короче и не упиралась в лимит длины.
+ */
+export function cleanProductUrl(raw: string): string {
+  let v = raw.trim();
+  if (!v) return v;
+  if (!/^https?:\/\//i.test(v)) {
+    if (!/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/|\?|$)/i.test(v)) return raw;
+    v = `https://${v}`;
+  }
+  try {
+    const u = new URL(v);
+    for (const k of [...u.searchParams.keys()]) if (TRACKING.test(k)) u.searchParams.delete(k);
+    u.hash = '';
+    return u.toString();
+  } catch {
+    return raw;
+  }
+}
+
+/** Wildberries: товар собирается в браузере, данные берём из их публичной карточки по номеру товара. */
+export function wildberriesId(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (!/(^|\.)(wildberries\.(ru|kz|by|am|kg|uz)|wb\.ru)$/i.test(u.hostname)) return null;
+    return u.pathname.match(/\/catalog\/(\d{5,12})\//)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseWildberriesCard(json: unknown, currency: string): ProductInfo | null {
+  const products = (json as { products?: unknown; data?: { products?: unknown } })?.products ?? (json as { data?: { products?: unknown } })?.data?.products;
+  const p = Array.isArray(products) ? (products[0] as Record<string, unknown>) : null;
+  if (!p) return null;
+  const name = typeof p.name === 'string' ? p.name : '';
+  const brand = typeof p.brand === 'string' ? p.brand : '';
+  let cents: number | null = null;
+  const sizes = Array.isArray(p.sizes) ? (p.sizes as Record<string, unknown>[]) : [];
+  for (const s of sizes) {
+    const pr = s.price as Record<string, unknown> | undefined;
+    const v = Number(pr?.product ?? pr?.total);
+    if (v > 0) {
+      cents = v;
+      break;
+    }
+  }
+  if (!cents && Number(p.salePriceU) > 0) cents = Number(p.salePriceU);
+  const title = decode([brand, name].filter(Boolean).join(' ')).slice(0, 80);
+  if (!title && !cents) return null;
+  return { title, price: cents ? Math.round(cents / 100) : null, currency: cents ? currency : null, source: 'page' };
+}

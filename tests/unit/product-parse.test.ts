@@ -1,6 +1,6 @@
 // node --experimental-strip-types tests/unit/product-parse.test.ts
 import assert from 'node:assert/strict';
-import { parsePrice, parseProduct, titleFromUrl } from '../../src/lib/product-parse.ts';
+import { cleanProductUrl, parsePrice, parseProduct, parseWildberriesCard, titleFromUrl, wildberriesId } from '../../src/lib/product-parse.ts';
 
 const ld = `<script type="application/ld+json">{"@graph":[{"@type":"BreadcrumbList"},{"@type":"Product","name":"Наушники AirPods Pro 2 &amp; кейс","offers":{"@type":"Offer","price":"129990","priceCurrency":"KZT"}}]}</script>`;
 assert.deepEqual(parseProduct(ld, 'https://shop.kz/p/1'), { title: 'Наушники AirPods Pro 2 & кейс', price: 129990, currency: 'KZT', source: 'page' });
@@ -18,4 +18,24 @@ assert.equal(kaspi?.price, null);
 assert.equal(titleFromUrl('https://www.wildberries.ru/catalog/12345678/detail.aspx'), '');
 
 assert.deepEqual(['129 990 ₸', '129990.00', '1,299.99', '12 990,50', '1.299.000', 'abc'].map(parsePrice), [129990, 129990, 1299.99, 12990.5, 1299000, null]);
+// Ссылка без https:// и с рекламными метками.
+assert.equal(
+  cleanProductUrl('kaspi.kz/shop/p/apple-iphone-17-pro-max-256gb-145468150/?c=151010000&utm_source=google&gbraid=x&gclid=y'),
+  'https://kaspi.kz/shop/p/apple-iphone-17-pro-max-256gb-145468150/?c=151010000'
+);
+assert.equal(cleanProductUrl('просто текст'), 'просто текст');
+
+// Wildberries: номер товара и карточка.
+assert.equal(wildberriesId('https://global.wildberries.ru/catalog/2216619774/detail.aspx'), '2216619774');
+assert.equal(wildberriesId('https://example.com/catalog/2216619774/detail.aspx'), null);
+assert.deepEqual(
+  parseWildberriesCard({ products: [{ name: 'Кроссовки', brand: 'Nike', sizes: [{ price: { basic: 5000000, product: 3990000 } }] }] }, 'KZT'),
+  { title: 'Nike Кроссовки', price: 39900, currency: 'KZT', source: 'page' }
+);
+assert.deepEqual(parseWildberriesCard({ data: { products: [{ name: 'Чашка', salePriceU: 59900 }] } }, 'RUB'), {
+  title: 'Чашка',
+  price: 599,
+  currency: 'RUB',
+  source: 'page',
+});
 console.log('product-parse: ok');

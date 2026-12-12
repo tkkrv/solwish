@@ -3,7 +3,7 @@
 import { ImagePlus, Link2, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Spinner from '@/components/ui/Spinner';
-import type { ProductInfo } from '@/lib/product-parse';
+import { cleanProductUrl, type ProductInfo } from '@/lib/product-parse';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
 import { LIMITS } from '@/lib/config';
@@ -82,7 +82,7 @@ export function ItemsEditor({
       asked.current[key] = url;
       setLookup((s) => ({ ...s, [key]: { status: 'loading' } }));
       try {
-        const res = await fetch(`/api/product?url=${encodeURIComponent(url)}`);
+        const res = await fetch(`/api/product?url=${encodeURIComponent(url)}&currency=${currency}`);
         if (!res.ok) throw new Error(String(res.status));
         const { product } = (await res.json()) as { product: ProductInfo };
         if (asked.current[key] !== url) return;
@@ -106,15 +106,20 @@ export function ItemsEditor({
     [currency, setItems]
   );
 
-  const onUrl = (key: string, url: string) => {
+  const onUrl = (key: string, typed: string) => {
+    // «kaspi.kz/shop/…» без https:// и рекламные метки (utm, gclid) — приводим в порядок сразу.
+    const url = typed.length - (items.find((x) => x.key === key)?.url.length ?? 0) > 8 ? cleanProductUrl(typed) : typed;
     update(key, { url });
     clearTimeout(timers.current[key]);
-    const v = url.trim();
+    const v = cleanProductUrl(url);
     if (!URL_RE.test(v)) {
       setLookup((s) => ({ ...s, [key]: { status: 'idle' } }));
       return;
     }
-    timers.current[key] = setTimeout(() => fetchProduct(key, v), 500);
+    timers.current[key] = setTimeout(() => {
+      if (v !== url) update(key, { url: v });
+      fetchProduct(key, v);
+    }, 800);
   };
 
   return (

@@ -1,7 +1,7 @@
 import 'server-only';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { parseProduct, type ProductInfo } from '@/lib/product-parse';
+import { cleanProductUrl, parseProduct, parseWildberriesCard, wildberriesId, type ProductInfo } from '@/lib/product-parse';
 
 /**
  * Загружает страницу товара и достаёт название и цену.
@@ -76,8 +76,33 @@ async function readLimited(res: Response): Promise<string> {
   return new TextDecoder('utf-8', { fatal: false }).decode(buf);
 }
 
-export async function fetchProduct(raw: string): Promise<ProductInfo | null> {
-  let current = raw;
+/** Wildberries: публичная карточка товара (страница сама по себе пустая, всё рисует браузер). */
+async function fetchWildberries(id: string, want: string): Promise<ProductInfo | null> {
+  const curr = want === 'KZT' ? 'kzt' : 'rub';
+  for (const v of ['v4', 'v2']) {
+    try {
+      const res = await fetch(`https://card.wb.ru/cards/${v}/detail?appType=1&curr=${curr}&dest=-1257786&nm=${id}`, {
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) continue;
+      const info = parseWildberriesCard(await res.json(), curr.toUpperCase());
+      if (info) return info;
+    } catch {
+      // пробуем следующую версию
+    }
+  }
+  return null;
+}
+
+export async function fetchProduct(raw: string, wantCurrency = 'KZT'): Promise<ProductInfo | null> {
+  const clean = cleanProductUrl(raw);
+  const wb = wildberriesId(clean);
+  if (wb) {
+    const info = await fetchWildberries(wb, wantCurrency);
+    if (info) return info;
+  }
+  let current = clean;
   for (let i = 0; i <= MAX_REDIRECTS; i++) {
     const url = await safeUrl(current);
     if (!url) return null;

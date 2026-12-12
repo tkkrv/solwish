@@ -1,29 +1,20 @@
 import 'server-only';
-import bs58 from 'bs58';
-import nacl from 'tweetnacl';
-import { PublicKey } from '@solana/web3.js';
-import { isFresh, parseAuthMessage, type AuthAction } from '../auth-message';
-import type { WalletAuth } from '../validation';
+import { getSupabase } from './supabase';
 
-export class AuthError extends Error {}
+export interface AuthUser {
+  id: string;
+  email: string | null;
+}
 
-/** Проверяет подпись кошелька под сообщением из buildAuthMessage. Возвращает адрес кошелька. */
-export function verifyWalletAuth(auth: WalletAuth, action: AuthAction, target: string): string {
-  const fields = parseAuthMessage(auth.message);
-  if (fields.action !== action || fields.target !== target || fields.wallet !== auth.wallet) {
-    throw new AuthError('auth_mismatch');
-  }
-  if (!isFresh(fields.issuedAt)) throw new AuthError('auth_expired');
-  let ok = false;
-  try {
-    ok = nacl.sign.detached.verify(
-      new TextEncoder().encode(auth.message),
-      bs58.decode(auth.signature),
-      new PublicKey(auth.wallet).toBytes()
-    );
-  } catch {
-    ok = false;
-  }
-  if (!ok) throw new AuthError('auth_invalid');
-  return auth.wallet;
+/**
+ * Пользователь из заголовка `Authorization: Bearer <access_token>` (Supabase Auth, вход по почте).
+ * null — не вошёл или токен недействителен.
+ */
+export async function getUser(req: Request): Promise<AuthUser | null> {
+  const header = req.headers.get('authorization') || '';
+  const token = header.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!token) return null;
+  const { data, error } = await getSupabase().auth.getUser(token);
+  if (error || !data.user) return null;
+  return { id: data.user.id, email: data.user.email ?? null };
 }

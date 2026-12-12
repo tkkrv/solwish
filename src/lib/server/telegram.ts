@@ -1,11 +1,10 @@
 import 'server-only';
 import { customAlphabet } from 'nanoid';
 import { getSupabase } from './supabase';
-import { formatSol } from '../amounts';
 import { formatMoney } from '../money';
-import { computeProgress } from '../progress';
+import { getSummary } from './contributions';
 import { T, esc, pickLang } from './telegram-texts';
-import type { Gift, Wish } from '../types';
+import type { Contribution, OwnedWish, Wish } from '../types';
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 export const BOT_USERNAME = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || '').replace(/^@/, '');
@@ -43,9 +42,7 @@ export async function tg<R = unknown>(method: string, payload: Record<string, un
 const publicUrl = (url: string) => /^https:\/\//.test(url);
 
 export function keyboard(rows: Keyboard): { inline_keyboard: Keyboard } | undefined {
-  const clean = rows
-    .map((row) => row.filter((b) => !b.url || publicUrl(b.url)))
-    .filter((row) => row.length);
+  const clean = rows.map((row) => row.filter((b) => !b.url || publicUrl(b.url))).filter((row) => row.length);
   return clean.length ? { inline_keyboard: clean } : undefined;
 }
 
@@ -59,32 +56,42 @@ export function sendMessage(chatId: number, text: string, rows?: Keyboard, previ
   });
 }
 
-/** Одноразовая ссылка t.me/<bot>?start=<token> для привязки кошелька к чату (действует 15 минут). */
-export async function createLinkToken(wallet: string): Promise<string> {
+/** Одноразовая ссылка t.me/<bot>?start=<token> для привязки аккаунта к чату (действует 15 минут). */
+export async function createLinkToken(userId: string): Promise<string> {
   const token = newToken();
   const { error } = await getSupabase()
     .from('telegram_link_tokens')
-    .insert([{ token, wallet, expires_at: new Date(Date.now() + 15 * 60_000).toISOString() }]);
+    .insert([{ token, user_id: userId, expires_at: new Date(Date.now() + 15 * 60_000).toISOString() }]);
   if (error) throw error;
   return `https://t.me/${BOT_USERNAME}?start=${token}`;
 }
 
-export async function isLinked(wallet: string): Promise<boolean> {
-  const { data, error } = await getSupabase().from('telegram_links').select('wallet').eq('wallet', wallet).maybeSingle();
+export async function isLinked(userId: string): Promise<boolean> {
+  const { data, error } = await getSupabase().from('telegram_links').select('chat_id').eq('user_id', userId).limit(1);
   if (error) throw error;
-  return Boolean(data);
+  return Boolean(data?.length);
 }
 
-export async function unlink(wallet: string) {
-  const { error } = await getSupabase().from('telegram_links').delete().eq('wallet', wallet);
+export async function unlink(userId: string) {
+  const { error } = await getSupabase().from('telegram_links').delete().eq('user_id', userId);
   if (error) throw error;
 }
 
-export type TgLink = { wallet: string; chat_id: number; lang: string; created_at: string };
+export type TgLink = { user_id: string; chat_id: number; lang: string; created_at: string };
 
-/** Сумма в валюте цели вишлиста (сейчас всегда SOL). */
-export const money = (wish: Wish, v: number) =>
-  wish.goalCurrency === 'SOL' ? `${formatSol(v)} SOL` : formatMoney(v, wish.goalCurrency);
+/** Чаты владельца вишлиста (обычно один). */
+async function ownerChats(wish: OwnedWish): Promise<TgLink[]> {
+  if (!TELEGRAM_ENABLED || !wish.ownerId) return [];
+  const { data, error } = await getSupabase().from('telegram_links').select('*').eq('user_id', wish.ownerId);
+  if (error) {
+    console.error('[telegram] links', error.message);
+    return [];
+  }
+  return (data || []) as TgLink[];
+}
+
+/** Сумма в валюте вишлиста. */
+export const money = (wish: Wish, v: number) => formatMoney(v, wish.currency);
 
 export const wishUrl = (site: string, wish: Wish) => `${site}/w/${wish.id}`;
 
@@ -94,74 +101,29 @@ export const wishButtons = (site: string, wish: Wish, t: (typeof T)['ru']): Butt
   { text: t.btnShare, switch_inline_query: wish.id },
 ];
 
-/**
- * Уведомляет получателя (и создателя) о новых подарках.
- * Только подарки после момента привязки Telegram и только один раз (таблица notified_signatures).
- * Вызывается при открытии страницы вишлиста и по расписанию (/api/cron/telegram).
- */
-export async function notifyNewGifts(wish: Wish, gifts: Gift[], siteUrl: string) {
-  if (!TELEGRAM_ENABLED || !gifts.length) return;
-  const sb = getSupabase();
-  const wallets = [...new Set([wish.recipientWallet, wish.creatorWallet].filter(Boolean))] as string[];
-  const { data: links, error } = await sb.from('telegram_links').select('*').in('wallet', wallets);
-  if (error || !links?.length) return;
-
-  const { data: done } = await sb
-    .from('notified_signatures')
-    .select('signature')
-    .in('signature', gifts.map((g) => g.signature));
-  const already = new Set((done || []).map((d: { signature: string }) => d.signature));
-  const linkedSince = Math.min(...links.map((l: { created_at: string }) => Date.parse(l.created_at) / 1000));
-  const fresh = gifts.filter((g) => !already.has(g.signature) && (g.blockTime ?? 0) >= linkedSince).slice(0, 10);
-  if (!fresh.length) return;
-
-  // Сначала помечаем (insert с PK не даст двум запросам отправить одно и то же дважды).
-  const { data: claimed } = await sb
-    .from('notified_signatures')
-    .upsert(fresh.map((g) => ({ signature: g.signature })), { onConflict: 'signature', ignoreDuplicates: true })
-    .select('signature');
-  const mine = new Set((claimed || []).map((c: { signature: string }) => c.signature));
-
-  // Один чат может быть привязан и к получателю, и к создателю — шлём в каждый чат один раз.
-  const chats = new Map<number, TgLink>();
-  for (const l of links as TgLink[]) {
-    const prev = chats.get(l.chat_id);
-    if (!prev || l.wallet === wish.recipientWallet) chats.set(l.chat_id, l);
+/** Друг отметил «Я перевёл» — просим владельца проверить поступление и подтвердить. */
+export async function notifyPending(wish: OwnedWish, c: Contribution, site: string) {
+  for (const link of await ownerChats(wish)) {
+    const t = T[pickLang(link.lang)];
+    const text = [
+      t.gift(esc(c.anonymous || !c.from ? t.anon : c.from), money(wish, c.amount), esc(wish.title)),
+      c.msg ? `\n<i>«${esc(c.msg)}»</i>` : '',
+    ].join('');
+    await sendMessage(link.chat_id, text, [[{ text: t.btnConfirm, url: `${site}/w/${wish.id}/manage` }]]);
   }
+}
 
-  for (const g of fresh.filter((x) => mine.has(x.signature))) {
-    for (const link of chats.values()) {
-      const t = T[pickLang(link.lang)];
-      const amount =
-        wish.goalCurrency !== 'SOL' && g.fiat
-          ? `${formatMoney(g.fiat, wish.goalCurrency)} (${formatSol(g.amountSol)} SOL)`
-          : `${formatSol(g.amountSol)} SOL`;
-      const text = [
-        t.gift(esc(g.anonymous || !g.from ? t.anon : g.from), amount, esc(wish.title)),
-        g.msg ? `\n<i>«${esc(g.msg)}»</i>` : '',
-      ].join('');
-      const card = `${siteUrl}/card/${g.signature}`;
-      // «Спасибо» может отправить только получатель (его кошелёк подписывает ответ).
-      const row: Button[] = [{ text: t.btnCard, url: card }];
-      if (link.wallet === wish.recipientWallet) row.push({ text: t.btnThanks, url: `${card}#thanks` });
-      await sendMessage(link.chat_id, text, [row]);
-    }
-  }
-
-  // Отметки 50% и 100%: сообщаем, если именно эти новые подарки пересекли порог.
-  // Без живого курса — по суммам из memo (или курсу на момент создания), чтобы не зависеть от колебаний.
-  const sent = gifts.filter((g) => mine.has(g.signature));
-  if (!sent.length) return;
-  const after = computeProgress(wish, gifts, null);
-  const before = computeProgress(wish, gifts.filter((g) => !mine.has(g.signature)), null);
-  if (!(after.goal > 0)) return;
-  const crossed = (p: number) => before.raised < after.goal * p && after.raised >= after.goal * p;
+/** После подтверждения: сообщаем, если подарок пересёк 50% или 100% цели. */
+export async function notifyMilestone(wish: OwnedWish, before: number, site: string) {
+  if (!(wish.goal > 0)) return;
+  const after = (await getSummary(wish.id)).total;
+  const crossed = (p: number) => before < wish.goal * p && after >= wish.goal * p;
   const kind = crossed(1) ? 'full' : crossed(0.5) ? 'half' : null;
   if (!kind) return;
-  for (const link of chats.values()) {
+  for (const link of await ownerChats(wish)) {
     const t = T[pickLang(link.lang)];
-    await sendMessage(link.chat_id, t[kind](esc(wish.title), money(wish, after.raised), money(wish, after.goal)), [
-      wishButtons(siteUrl, wish, t),
+    await sendMessage(link.chat_id, t[kind](esc(wish.title), money(wish, after), money(wish, wish.goal)), [
+      wishButtons(site, wish, t),
     ]);
   }
 }

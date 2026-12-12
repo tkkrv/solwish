@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Create a wishlist',
-  description: 'Set a goal in SOL and get a link that works as a page, a QR code and a Solana Blink.',
+  description: 'Make a wishlist with prices and links. Friends reserve gifts or transfer money straight to you.',
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

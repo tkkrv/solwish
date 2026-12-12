@@ -1,16 +1,16 @@
 'use client';
 
-import { CalendarHeart, Lock, PartyPopper, Sparkles } from 'lucide-react';
+import { CalendarHeart, Clock, Lock, PartyPopper, Sparkles } from 'lucide-react';
 import Cover from '@/components/ui/Cover';
 import Progress from '@/components/ui/Progress';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
-import { formatMoney, isFiat } from '@/lib/money';
-import { daysUntil, type Progress as WishProgress } from '@/lib/progress';
+import { formatMoney } from '@/lib/money';
+import { daysUntil } from '@/lib/progress';
 import { dateLocale } from '@/lib/client/format';
-import type { Currency, WishItem } from '@/lib/types';
+import type { Currency } from '@/lib/types';
 
-/** Шапка вишлиста: обложка, название, для кого, дата, история, прогресс, список желаний. */
+/** Шапка вишлиста: обложка, название, для кого, дата, история, общий прогресс. */
 export default function WishSummary({
   title,
   description,
@@ -18,12 +18,13 @@ export default function WishSummary({
   iconUrl,
   currency,
   goal,
-  progress,
-  items = [],
+  raised,
+  count,
+  pending = 0,
   eventDate = null,
   closed = false,
-  solPrice = null,
-  loadingProgress = false,
+  loading = false,
+  children,
 }: {
   title: string;
   description: string;
@@ -31,18 +32,18 @@ export default function WishSummary({
   iconUrl: string;
   currency: Currency;
   goal: number;
-  progress: Pick<WishProgress, 'raised' | 'raisedSol' | 'count' | 'perItem'> | null;
-  items?: WishItem[];
+  raised: number;
+  count: number;
+  pending?: number;
   eventDate?: string | null;
   closed?: boolean;
-  /** Курс SOL в валюте вишлиста — для подсказки «≈ X SOL». */
-  solPrice?: number | null;
-  loadingProgress?: boolean;
+  loading?: boolean;
+  /** Список желаний и прочее под прогрессом. */
+  children?: React.ReactNode;
 }) {
   const { t, locale } = useLanguage();
   const loc = dateLocale(locale);
   const money = (v: number) => formatMoney(v, currency, loc);
-  const raised = progress?.raised ?? 0;
   const reached = goal > 0 && raised >= goal;
   const halfway = !reached && goal > 0 && raised >= goal / 2;
   const days = daysUntil(eventDate);
@@ -60,18 +61,14 @@ export default function WishSummary({
       </div>
       <div className="space-y-4 p-5 sm:p-6">
         <div>
-          {creatorName && (
-            <p className="text-sm font-semibold text-ink-3">{fmt(t.wish.forWhom, { name: creatorName })}</p>
-          )}
+          {creatorName && <p className="text-sm font-semibold text-ink-3">{fmt(t.wish.forWhom, { name: creatorName })}</p>}
           <h1 className="mt-0.5 break-words text-2xl font-extrabold tracking-tight">{title}</h1>
           {eventDate && (
             <p className="mt-1 text-sm text-ink-3">
               {new Date(`${eventDate}T00:00:00`).toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' })}
             </p>
           )}
-          {description && (
-            <p className="mt-2 whitespace-pre-line break-words leading-relaxed text-ink-2">{description}</p>
-          )}
+          {description && <p className="mt-2 whitespace-pre-line break-words leading-relaxed text-ink-2">{description}</p>}
         </div>
 
         {closed && (
@@ -87,16 +84,17 @@ export default function WishSummary({
         <div className="space-y-2">
           <Progress value={goal > 0 ? raised / goal : 0} />
           <div className="flex items-center justify-between gap-3 text-sm font-semibold">
-            <span className={loadingProgress ? 'animate-pulse text-ink-3' : 'text-ink'}>
+            <span className={loading ? 'animate-pulse text-ink-3' : 'text-ink'}>
               {fmt(t.wish.raised, { raised: money(raised), goal: money(goal) })}
             </span>
-            <span className="shrink-0 text-ink-3">{fmt(t.wish.giftsCount, { count: progress?.count ?? 0 })}</span>
+            <span className="shrink-0 text-ink-3">{fmt(t.wish.giftsCount, { count })}</span>
           </div>
-          {isFiat(currency) && solPrice ? (
-            <p className="text-xs text-ink-3">
-              {fmt(t.wish.approx, { value: `${(goal / solPrice).toFixed(2)} SOL` })} · {t.create.rateDemo}
+          {pending > 0 && (
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-3">
+              <Clock className="h-3.5 w-3.5" />
+              {fmt(t.wish.pendingCount, { count: pending })}
             </p>
-          ) : null}
+          )}
           {reached && (
             <div className="flex animate-fade-up items-center gap-2 rounded-xl bg-mint-soft px-4 py-3 text-sm font-semibold text-mint">
               <PartyPopper className="h-5 w-5 shrink-0" />
@@ -110,28 +108,7 @@ export default function WishSummary({
             </div>
           )}
         </div>
-
-        {items.length > 0 && (
-          <div className="border-t border-line pt-4">
-            <p className="mb-3 text-sm font-bold">{t.wish.itemsTitle}</p>
-            <ul className="space-y-3">
-              {items.map((it) => {
-                const r = progress?.perItem[it.id] ?? 0;
-                return (
-                  <li key={it.id}>
-                    <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
-                      <span className="break-words font-semibold">{it.title}</span>
-                      <span className="shrink-0 text-ink-3">
-                        {fmt(t.wish.itemRaised, { raised: money(r), goal: money(it.goal) })}
-                      </span>
-                    </div>
-                    <Progress value={it.goal > 0 ? r / it.goal : 0} />
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
+        {children}
       </div>
     </div>
   );

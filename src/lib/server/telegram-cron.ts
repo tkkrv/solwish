@@ -1,12 +1,12 @@
 import 'server-only';
 import { getSupabase } from './supabase';
-import { listWishesByWallet } from './wishes';
-import { getWishGifts } from './chain';
+import { listWishesByOwner } from './wishes';
+import { getSummary } from './contributions';
 import { computeProgress, daysUntil } from '../progress';
-import { TELEGRAM_ENABLED, money, notifyNewGifts, sendMessage, wishButtons, wishUrl, type TgLink } from './telegram';
+import { TELEGRAM_ENABLED, money, sendMessage, wishButtons, wishUrl, type TgLink } from './telegram';
 import { kzNow } from './telegram-bot';
 import { T, esc, pickLang } from './telegram-texts';
-import type { Gift, Wish } from '../types';
+import type { Contribution, OwnedWish, Wish } from '../types';
 
 const MAX_WISHES = 60;
 
@@ -36,12 +36,12 @@ async function claimReminder(wishId: string, kind: Kind): Promise<boolean> {
   return Boolean(data?.length);
 }
 
-async function remind(wish: Wish, gifts: Gift[], links: TgLink[], site: string): Promise<boolean> {
-  const p = computeProgress(wish, gifts, null);
+async function remind(wish: OwnedWish, gifts: Contribution[], links: TgLink[], site: string): Promise<boolean> {
+  const p = computeProgress(wish, gifts);
   const days = daysUntil(wish.eventDate, kzNow());
   const kind = reminderKind(wish, days, p.raised, p.goal, p.count);
   if (!kind || days == null) return false;
-  const chats = links.filter((l) => l.wallet === wish.recipientWallet || l.wallet === wish.creatorWallet);
+  const chats = links.filter((l) => l.user_id && l.user_id === wish.ownerId);
   if (!chats.length || !(await claimReminder(wish.id, kind))) return false;
 
   const seen = new Set<number>();
@@ -66,21 +66,20 @@ async function remind(wish: Wish, gifts: Gift[], links: TgLink[], site: string):
 }
 
 /**
- * Запускается по расписанию:
- * 1) проверяет подарки на вишлисты с подключённым Telegram — уведомления приходят, даже если страницу никто не открывал;
- * 2) отправляет напоминания за 3 дня и за 1 день до события и итоги после него.
+ * Запускается по расписанию: напоминания владельцам за 3 дня и за 1 день до события и итоги после него.
+ * (Уведомления об отметках «Я перевёл» уходят сразу, без расписания.)
  */
 export async function runTelegramCron(site: string) {
   if (!TELEGRAM_ENABLED) return { enabled: false };
   const { data, error } = await getSupabase().from('telegram_links').select('*');
   if (error) throw error;
   const links = (data || []) as TgLink[];
-  const wallets = [...new Set(links.map((l) => l.wallet))];
+  const owners = [...new Set(links.map((l) => l.user_id).filter(Boolean))];
 
   const seen = new Set<string>();
-  const wishes: Wish[] = [];
-  for (const w of wallets) {
-    for (const wish of await listWishesByWallet(w).catch(() => [] as Wish[])) {
+  const wishes: OwnedWish[] = [];
+  for (const owner of owners) {
+    for (const wish of await listWishesByOwner(owner).catch(() => [] as OwnedWish[])) {
       if (seen.has(wish.id)) continue;
       seen.add(wish.id);
       const days = daysUntil(wish.eventDate, kzNow());
@@ -95,13 +94,12 @@ export async function runTelegramCron(site: string) {
   let reminders = 0;
   let failed = 0;
   const queue = wishes.slice(0, MAX_WISHES);
-  // По 3 вишлиста параллельно — чтобы не упереться в лимиты RPC.
+  // По 3 вишлиста параллельно.
   for (let i = 0; i < queue.length; i += 3) {
     await Promise.all(
       queue.slice(i, i + 3).map(async (wish) => {
         try {
-          const { gifts } = await getWishGifts(wish);
-          await notifyNewGifts(wish, gifts, site);
+          const { gifts } = await getSummary(wish.id);
           if (await remind(wish, gifts, links, site)) reminders++;
           checked++;
         } catch (err) {
@@ -111,5 +109,5 @@ export async function runTelegramCron(site: string) {
       })
     );
   }
-  return { enabled: true, wallets: wallets.length, wishes: wishes.length, checked, reminders, failed };
+  return { enabled: true, owners: owners.length, wishes: wishes.length, checked, reminders, failed };
 }

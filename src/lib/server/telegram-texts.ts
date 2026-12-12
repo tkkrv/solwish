@@ -16,12 +16,12 @@ export const T = {
     hello:
       'Привет! Я бот <b>SolWish</b> 🎁\n\n' +
       'Присылаю уведомления о подарках, напоминаю о дате события и помогаю делиться вишлистами.\n\n' +
-      'Чтобы получать уведомления, подключите кошелёк на сайте: «Мои вишлисты» → «Подключить Telegram».',
-    helloLinked: (wallets: string) =>
+      'Чтобы получать уведомления, войдите на сайте и откройте «Мои вишлисты» → «Подключить Telegram».',
+    helloLinked: (who: string) =>
       'Привет! Я бот <b>SolWish</b> 🎁\n\n' +
-      `Уведомления включены для кошелька ${wallets}.\n` +
+      `Уведомления включены для аккаунта ${who}.\n` +
       'Посмотреть вишлисты — /wishlists, все команды — /help.',
-    linked: '✅ Готово! Буду присылать сюда уведомления о подарках на кошелёк',
+    linked: '✅ Готово! Буду присылать сюда уведомления о подарках для аккаунта',
     linkedNext: 'Что я умею — /help. Поделиться вишлистом в любом чате: наберите @{bot} и выберите вишлист.',
     bad: 'Ссылка устарела. Откройте «Мои вишлисты» на сайте и нажмите «Подключить Telegram» ещё раз.',
     help:
@@ -31,9 +31,9 @@ export const T = {
       '/stop — отключить уведомления\n' +
       '/help — эта подсказка\n\n' +
       '<b>Поделиться вишлистом</b> в любом чате: наберите <code>@{bot}</code> и выберите вишлист из списка.\n\n' +
-      'Я сам пришлю сообщение, когда придёт подарок, когда собрана половина или вся цель, и напомню за 3 дня и за день до события.',
-    notLinked: 'Кошелёк ещё не подключён. Откройте на сайте «Мои вишлисты» → «Подключить Telegram».',
-    noWishes: 'У подключённого кошелька пока нет вишлистов. Создайте первый на сайте 👇',
+      'Я сам пришлю сообщение, когда друг отметит перевод, когда собрана половина или вся цель, и напомню за 3 дня и за день до события.',
+    notLinked: 'Аккаунт ещё не подключён. Войдите на сайте и откройте «Мои вишлисты» → «Подключить Telegram».',
+    noWishes: 'У вас пока нет вишлистов. Создайте первый на сайте 👇',
     listTitle: '📋 <b>Ваши вишлисты</b>',
     progress: (raised: string, goal: string, count: number) =>
       `${raised} из ${goal} · ${count} ${ruPlural(count, 'подарок', 'подарка', 'подарков')}`,
@@ -44,7 +44,8 @@ export const T = {
       `📊 <b>Статистика</b>\n\nВишлистов: ${wishes}\nПодарков: ${gifts}\nСобрано: ${raised}`,
     stopped: '🔕 Уведомления отключены. Включить снова: «Мои вишлисты» → «Подключить Telegram» на сайте.',
     unknown: 'Не понял 🙂 Что я умею — /help.',
-    gift: (from: string, amount: string, title: string) => `🎁 <b>${from}</b> подарил(а) ${amount} на «${title}»`,
+    gift: (from: string, amount: string, title: string) =>
+      `🎁 <b>${from}</b> отметил(а), что перевёл(а) ${amount} на «${title}».\nПроверьте поступление и подтвердите — тогда подарок появится в сборе.`,
     anon: 'Аноним',
     half: (title: string, raised: string, goal: string) => `🙌 Половина собрана: «${title}» — ${raised} из ${goal}`,
     full: (title: string, raised: string, goal: string) => `🎉 Цель достигнута: «${title}» — ${raised} из ${goal}!`,
@@ -54,11 +55,11 @@ export const T = {
     summary: (title: string, count: number, raised: string, names: string) =>
       `🎉 <b>Итоги «${title}»</b>\n\n${count} ${ruPlural(count, 'подарок', 'подарка', 'подарков')} на ${raised}.` +
       (names ? `\nСпасибо: ${names}.` : '') +
-      '\n\nОтветьте дарителям «спасибо» — это можно сделать на странице открытки.',
+      '\n\nНе забудьте поблагодарить друзей 💛',
     inlineMsg: (title: string, name: string, raised: string, goal: string) =>
       `🎁 <b>${title}</b>${name ? ` — для ${name}` : ''}\nСобрано ${raised} из ${goal}. Подарить можно по ссылке 👇`,
     inlineEmpty: 'Нет вишлистов',
-    inlineEmptyDesc: 'Подключите кошелёк к боту на сайте SolWish',
+    inlineEmptyDesc: 'Подключите аккаунт к боту на сайте SolWish',
     inlineConnect: 'Подключить вишлисты',
     btnCreate: '✨ Создать вишлист',
     btnDemo: '👀 Демо',
@@ -69,18 +70,19 @@ export const T = {
     btnShare: '📤 Поделиться',
     btnCard: '💌 Открытка',
     btnThanks: '❤️ Сказать спасибо',
+    btnConfirm: '✅ Проверить и подтвердить',
     btnGift: '🎁 Подарить',
   },
   kk: {
     hello:
       'Сәлем! Мен <b>SolWish</b> ботымын 🎁\n\n' +
       'Сыйлықтар туралы хабарлаймын, іс-шара күнін еске саламын және тізімдермен бөлісуге көмектесемін.\n\n' +
-      'Хабарламалар алу үшін сайтта әмиянды қосыңыз: «Менің тізімдерім» → «Telegram қосу».',
-    helloLinked: (wallets: string) =>
+      'Хабарламалар алу үшін сайтқа кіріп, «Менің тізімдерім» → «Telegram қосу» бөлімін ашыңыз.',
+    helloLinked: (who: string) =>
       'Сәлем! Мен <b>SolWish</b> ботымын 🎁\n\n' +
-      `${wallets} әмияны үшін хабарламалар қосулы.\n` +
+      `${who} аккаунты үшін хабарламалар қосулы.\n` +
       'Тізімдер — /wishlists, барлық командалар — /help.',
-    linked: '✅ Дайын! Әмиянға түскен сыйлықтар туралы осында хабарлаймын',
+    linked: '✅ Дайын! Осы аккаунттың сыйлықтары туралы осында хабарлаймын',
     linkedNext: 'Не істей аламын — /help. Кез келген чатта тізіммен бөлісу: @{bot} деп жазып, тізімді таңдаңыз.',
     bad: 'Сілтеменің мерзімі өтті. Сайттағы «Менің тізімдерім» бөлімінде «Telegram қосу» батырмасын қайта басыңыз.',
     help:
@@ -92,7 +94,7 @@ export const T = {
       '<b>Тізіммен бөлісу</b> кез келген чатта: <code>@{bot}</code> деп жазып, тізімді таңдаңыз.\n\n' +
       'Сыйлық түскенде, мақсаттың жартысы не толығы жиналғанда хабарлаймын, іс-шараға 3 күн және 1 күн қалғанда еске саламын.',
     notLinked: 'Әмиян әлі қосылмаған. Сайтта «Менің тізімдерім» → «Telegram қосу» ашыңыз.',
-    noWishes: 'Қосылған әмиянда әлі тізім жоқ. Біріншісін сайтта жасаңыз 👇',
+    noWishes: 'Сізде әлі тізім жоқ. Біріншісін сайтта жасаңыз 👇',
     listTitle: '📋 <b>Сіздің тізімдеріңіз</b>',
     progress: (raised: string, goal: string, count: number) => `${goal} ішінен ${raised} · ${count} сыйлық`,
     daysLeft: (d: number) => (d === 0 ? 'іс-шара бүгін' : d > 0 ? `іс-шараға ${d} күн` : 'іс-шара өтті'),
@@ -101,7 +103,8 @@ export const T = {
       `📊 <b>Статистика</b>\n\nТізімдер: ${wishes}\nСыйлықтар: ${gifts}\nЖиналды: ${raised}`,
     stopped: '🔕 Хабарламалар өшірілді. Қайта қосу: сайтта «Менің тізімдерім» → «Telegram қосу».',
     unknown: 'Түсінбедім 🙂 Не істей аламын — /help.',
-    gift: (from: string, amount: string, title: string) => `🎁 <b>${from}</b> «${title}» үшін ${amount} сыйлады`,
+    gift: (from: string, amount: string, title: string) =>
+      `🎁 <b>${from}</b> «${title}» үшін ${amount} аударғанын белгіледі.\nТүскенін тексеріп, растаңыз — сонда сыйлық жинаққа қосылады.`,
     anon: 'Аноним',
     half: (title: string, raised: string, goal: string) => `🙌 Жартысы жиналды: «${title}» — ${goal} ішінен ${raised}`,
     full: (title: string, raised: string, goal: string) => `🎉 Мақсатқа жеттік: «${title}» — ${goal} ішінен ${raised}!`,
@@ -115,7 +118,7 @@ export const T = {
     inlineMsg: (title: string, name: string, raised: string, goal: string) =>
       `🎁 <b>${title}</b>${name ? ` — ${name} үшін` : ''}\n${goal} ішінен ${raised} жиналды. Сілтеме арқылы сыйлауға болады 👇`,
     inlineEmpty: 'Тізім жоқ',
-    inlineEmptyDesc: 'SolWish сайтында әмиянды ботқа қосыңыз',
+    inlineEmptyDesc: 'SolWish сайтында аккаунтты ботқа қосыңыз',
     inlineConnect: 'Тізімдерді қосу',
     btnCreate: '✨ Тізім жасау',
     btnDemo: '👀 Демо',
@@ -126,18 +129,19 @@ export const T = {
     btnShare: '📤 Бөлісу',
     btnCard: '💌 Ашықхат',
     btnThanks: '❤️ Рақмет айту',
+    btnConfirm: '✅ Тексеріп растау',
     btnGift: '🎁 Сыйлау',
   },
   en: {
     hello:
       'Hi! I am the <b>SolWish</b> bot 🎁\n\n' +
       'I send gift notifications, remind you about the event date and help you share wishlists.\n\n' +
-      'To get notifications, connect your wallet on the website: “My wishlists” → “Connect Telegram”.',
-    helloLinked: (wallets: string) =>
+      'To get notifications, sign in on the website and open “My wishlists” → “Connect Telegram”.',
+    helloLinked: (who: string) =>
       'Hi! I am the <b>SolWish</b> bot 🎁\n\n' +
-      `Notifications are on for wallet ${wallets}.\n` +
+      `Notifications are on for account ${who}.\n` +
       'Your wishlists — /wishlists, all commands — /help.',
-    linked: '✅ Done! I will notify you here about gifts to wallet',
+    linked: '✅ Done! I will notify you here about gifts for account',
     linkedNext: 'What I can do — /help. Share a wishlist in any chat: type @{bot} and pick a wishlist.',
     bad: 'This link has expired. Open “My wishlists” on the website and press “Connect Telegram” again.',
     help:
@@ -147,9 +151,9 @@ export const T = {
       '/stop — turn off notifications\n' +
       '/help — this message\n\n' +
       '<b>Share a wishlist</b> in any chat: type <code>@{bot}</code> and pick a wishlist.\n\n' +
-      'I message you when a gift arrives, when half or all of the goal is raised, and 3 days and 1 day before the event.',
-    notLinked: 'No wallet connected yet. On the website open “My wishlists” → “Connect Telegram”.',
-    noWishes: 'The connected wallet has no wishlists yet. Create your first one 👇',
+      'I message you when a friend marks a transfer, when half or all of the goal is raised, and 3 days and 1 day before the event.',
+    notLinked: 'Your account is not connected yet. Sign in on the website and open “My wishlists” → “Connect Telegram”.',
+    noWishes: 'You have no wishlists yet. Create your first one 👇',
     listTitle: '📋 <b>Your wishlists</b>',
     progress: (raised: string, goal: string, count: number) => `${raised} of ${goal} · ${count} gift${count === 1 ? '' : 's'}`,
     daysLeft: (d: number) =>
@@ -159,7 +163,8 @@ export const T = {
       `📊 <b>Stats</b>\n\nWishlists: ${wishes}\nGifts: ${gifts}\nRaised: ${raised}`,
     stopped: '🔕 Notifications are off. To turn them back on: “My wishlists” → “Connect Telegram” on the website.',
     unknown: 'Sorry, I did not get that 🙂 See /help.',
-    gift: (from: string, amount: string, title: string) => `🎁 <b>${from}</b> sent ${amount} for “${title}”`,
+    gift: (from: string, amount: string, title: string) =>
+      `🎁 <b>${from}</b> says they sent ${amount} for “${title}”.\nCheck that it arrived and confirm — then the gift counts towards the goal.`,
     anon: 'Anonymous',
     half: (title: string, raised: string, goal: string) => `🙌 Halfway there: “${title}” — ${raised} of ${goal}`,
     full: (title: string, raised: string, goal: string) => `🎉 Goal reached: “${title}” — ${raised} of ${goal}!`,
@@ -173,7 +178,7 @@ export const T = {
     inlineMsg: (title: string, name: string, raised: string, goal: string) =>
       `🎁 <b>${title}</b>${name ? ` — for ${name}` : ''}\n${raised} of ${goal} raised. Chip in via the link 👇`,
     inlineEmpty: 'No wishlists',
-    inlineEmptyDesc: 'Connect your wallet to the bot on the SolWish website',
+    inlineEmptyDesc: 'Connect your account to the bot on the SolWish website',
     inlineConnect: 'Connect wishlists',
     btnCreate: '✨ Create a wishlist',
     btnDemo: '👀 Demo',
@@ -184,6 +189,7 @@ export const T = {
     btnShare: '📤 Share',
     btnCard: '💌 Card',
     btnThanks: '❤️ Say thanks',
+    btnConfirm: '✅ Check and confirm',
     btnGift: '🎁 Gift',
   },
 };
@@ -221,19 +227,19 @@ export const COMMANDS: Record<Lang, { command: string; description: string }[]> 
 export const ABOUT: Record<Lang, { description: string; short: string }> = {
   ru: {
     description:
-      'SolWish — вишлисты и подарки в SOL с открыткой в блокчейне Solana.\n\n' +
+      'SolWish — вишлисты и общие подарки: друзья скидываются по одной ссылке и оставляют открытки.\n\n' +
       '• уведомления о подарках\n• напоминания о дате события\n• делитесь вишлистом в любом чате через @бота',
     short: 'Уведомления о подарках SolWish и быстрый обмен вишлистами.',
   },
   kk: {
     description:
-      'SolWish — SOL-дағы тілектер тізімі мен сыйлықтар, ашықхаты Solana блокчейнінде.\n\n' +
+      'SolWish — тілектер тізімі мен ортақ сыйлықтар: достар бір сілтеме арқылы ақша қосып, ашықхат қалдырады.\n\n' +
       '• сыйлықтар туралы хабарламалар\n• іс-шара күнін еске салу\n• кез келген чатта @бот арқылы бөлісу',
     short: 'SolWish сыйлықтары туралы хабарламалар және тізіммен жылдам бөлісу.',
   },
   en: {
     description:
-      'SolWish — wishlists and SOL gifts with a greeting card on the Solana blockchain.\n\n' +
+      'SolWish — wishlists and group gifts: friends chip in with one link and leave greeting cards.\n\n' +
       '• gift notifications\n• event date reminders\n• share a wishlist in any chat via @bot',
     short: 'SolWish gift notifications and quick wishlist sharing.',
   },

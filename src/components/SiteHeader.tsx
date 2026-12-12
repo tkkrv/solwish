@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
 import Logo from './Logo';
 import LanguageSwitcher from './LanguageSwitcher';
-import WalletButton from './WalletButton';
+import AccountButton from './auth/AccountButton';
 import { useLanguage } from '@/i18n/LanguageProvider';
 
 export default function SiteHeader() {
@@ -15,7 +15,6 @@ export default function SiteHeader() {
   const [open, setOpen] = useState(false);
   const links = [
     { href: '/create', label: t.nav.createWish },
-    { href: '/gift', label: t.nav.giftLink },
     { href: '/my', label: t.nav.myWishes },
     { href: '/pricing', label: t.nav.pricing },
     { href: '/demo', label: t.nav.demo },
@@ -46,10 +45,10 @@ export default function SiteHeader() {
             <LanguageSwitcher />
           </div>
           <div className="hidden sm:block">
-            <WalletButton />
+            <AccountButton />
           </div>
           <div className="sm:hidden">
-            <WalletButton short />
+            <AccountButton short />
           </div>
           <button
             type="button"

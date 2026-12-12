@@ -8,11 +8,10 @@ export type ApiErrorCode =
   | 'rate_limited'
   | 'db_not_configured'
   | 'server_error'
-  | 'memo_too_long'
   | 'invalid_amount'
-  | 'invalid_account'
+  | 'unauthorized'
+  | 'already_reserved'
   | 'forbidden'
-  | 'price_unavailable'
   | 'moderation'
   | 'ai_disabled';
 

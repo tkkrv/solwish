@@ -5,7 +5,6 @@ import './globals.css';
 import ClientProviders from '@/components/ClientProviders';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
-import DevnetBanner from '@/components/DevnetBanner';
 import { LOCALE_COOKIE, resolveLocale } from '@/i18n';
 import { getSiteUrl } from '@/lib/server/site';
 
@@ -14,11 +13,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(siteUrl),
     title: {
-      default: 'SolWish — wishlists and gift links on Solana',
+      default: 'SolWish — wishlists with gifts and greeting cards',
       template: '%s · SolWish',
     },
     description:
-      'Flowers fade, SolWish stays. Zero-fee P2P gifting on Solana with on-chain greeting cards, Blinks and gift links.',
+      'Flowers fade, SolWish stays. Share a wishlist with one link: friends reserve gifts or chip in by direct transfer and leave greeting cards.',
     openGraph: { siteName: 'SolWish', type: 'website' },
     twitter: { card: 'summary_large_image' },
   };
@@ -41,7 +40,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale}>
       <body className="flex min-h-screen flex-col font-sans">
         <ClientProviders locale={locale}>
-          <DevnetBanner />
           <SiteHeader />
           <main className="flex-1">{children}</main>
           <SiteFooter />

@@ -3,104 +3,78 @@
 import Link from 'next/link';
 import { ArrowRight, FlaskConical } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
-import WishSummary from '@/components/wish/WishSummary';
-import GiftPanel from '@/components/wish/GiftPanel';
-import GreetingWall from '@/components/wish/GreetingWall';
-import { computeProgress } from '@/lib/progress';
-import type { Gift, Wish } from '@/lib/types';
-
-// Валидный адрес для построения (неиспользуемой) ссылки Solana Pay; в демо транзакции не отправляются.
-const DEMO_WALLET = '11111111111111111111111111111111';
+import WishView from '@/components/wish/WishView';
+import type { Contribution, Wish } from '@/lib/types';
 
 /**
- * Демо без кошелька: пример вишлиста и форма подарка в демо-режиме.
- * Нужна для проверяющих (Microsoft, AWS и т. п.) и для людей без криптокошелька:
- * AI-помощник, модерация и премиум-оформление работают по-настоящему, но деньги не двигаются.
+ * Демо без входа и без денег: пример вишлиста глазами друзей.
+ * Бронь, AI-помощник открытки и шаги подарка работают, но ничего не сохраняется.
  */
 export default function DemoPage() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const d = t.demo;
-  const now = 1_790_000_000;
+  const now = Date.UTC(2026, 0, 15);
 
   const wish: Wish = {
     id: 'wish_demo',
     title: d.wishTitle,
     description: d.wishDesc,
-    amountSol: 5,
-    recipientWallet: DEMO_WALLET,
     iconUrl: '/covers/music.jpg',
     creatorName: d.wishFor,
     createdAt: null,
-    creatorWallet: null,
     eventDate: null,
-    goalCurrency: 'SOL',
-    goalFiat: null,
+    currency: 'KZT',
+    goal: 250_000,
     items: [
-      { id: 'i1', title: d.items[0], goal: 3.5 },
-      { id: 'i2', title: d.items[1], goal: 1.5 },
+      { id: 'i1', title: d.items[0], goal: 150_000, url: 'https://kaspi.kz/shop/' },
+      { id: 'i2', title: d.items[1], goal: 80_000 },
+      { id: 'i3', title: d.items[2], goal: 20_000 },
     ],
     closed: false,
+    payout: { kaspi: '+7 700 000 00 00', holder: `${d.wishFor} T.` },
   };
 
-  const gifts: Gift[] = d.gifts.map((msg, i) => ({
-    signature: `demo-${i}`,
+  const gifts: Contribution[] = d.gifts.map((msg, i) => ({
+    id: `demo-${i}`,
+    wishId: wish.id,
+    itemId: i === 2 ? 'i2' : 'i1',
+    amount: [30_000, 20_000, 15_000][i],
+    currency: 'KZT',
     from: d.givers[i],
     msg,
-    amountSol: [1.2, 0.8, 0.5][i],
-    sender: '',
-    blockTime: now - 3600 * (i + 2),
     anonymous: false,
-    itemId: i === 2 ? 'i2' : 'i1',
-    fiat: null,
-    style: (['gold', null, 'aurora'] as const)[i],
+    status: 'confirmed',
+    createdAt: new Date(now - 3_600_000 * (i + 2)).toISOString(),
   }));
-  const progress = computeProgress(wish, gifts, null);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 lg:py-12">
-      <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-brand/20 bg-brand-soft p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <FlaskConical className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
-          <div>
-            <p className="font-bold text-brand">{d.banner}</p>
-            <p className="text-sm text-ink-2">{d.bannerDesc}</p>
+    <div>
+      <div className="mx-auto max-w-6xl px-4 pt-8">
+        <div className="flex flex-col gap-3 rounded-2xl border border-brand/20 bg-brand-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <FlaskConical className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+            <div>
+              <p className="font-bold text-brand">{d.banner}</p>
+              <p className="text-sm text-ink-2">{d.bannerDesc}</p>
+            </div>
           </div>
-        </div>
-        <Link href="/create" className="btn-primary shrink-0 px-4 py-2 text-sm">
-          {d.createOwn}
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-
-      <div className="grid gap-8 lg:grid-cols-[1fr_420px]">
-        <div className="space-y-8">
-          <WishSummary
-            title={wish.title}
-            description={wish.description}
-            creatorName={wish.creatorName}
-            iconUrl={wish.iconUrl}
-            currency="SOL"
-            goal={wish.amountSol}
-            progress={progress}
-            items={wish.items}
-          />
-          <div className="hidden lg:block">
-            <GreetingWall gifts={gifts} wish={wish} demo />
-          </div>
-        </div>
-        <div id="gift" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
-          <GiftPanel
-            wish={wish}
-            demo
-            remaining={Math.max(wish.amountSol - progress.raisedSol, 0)}
-            perItem={progress.perItem}
-            onSent={() => {}}
-          />
-        </div>
-        <div className="lg:hidden">
-          <GreetingWall gifts={gifts} wish={wish} demo />
+          <Link href="/create" className="btn-primary shrink-0 px-4 py-2 text-sm">
+            {d.createOwn}
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       </div>
+      <WishView
+        key={locale}
+        wish={wish}
+        demoData={{
+          gifts,
+          count: gifts.length,
+          total: gifts.reduce((s, g) => s + g.amount, 0),
+          pending: 1,
+          reservations: [{ itemId: 'i3', name: d.reservedBy, createdAt: new Date(now).toISOString() }],
+        }}
+      />
     </div>
   );
 }

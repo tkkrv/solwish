@@ -19,9 +19,6 @@ export default function SiteFooter() {
           <Link href="/create" className="hover:text-ink">
             {t.nav.createWish}
           </Link>
-          <Link href="/gift" className="hover:text-ink">
-            {t.nav.giftLink}
-          </Link>
           <Link href="/my" className="hover:text-ink">
             {t.nav.myWishes}
           </Link>

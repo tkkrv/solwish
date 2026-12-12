@@ -1,10 +1,9 @@
 import { ImageResponse } from 'next/og';
 import { getWish } from '@/lib/server/wishes';
-import { getWishGifts } from '@/lib/server/chain';
+import { getSummary } from '@/lib/server/contributions';
 import { LogoBadge, OG_SIZE, coverDataUrl, ogFonts } from '@/lib/server/og';
-import { getSolPrices } from '@/lib/server/price';
 import { computeProgress } from '@/lib/progress';
-import { formatMoney, isFiat } from '@/lib/money';
+import { formatMoney } from '@/lib/money';
 
 export const alt = 'SolWish wishlist';
 export const size = OG_SIZE;
@@ -28,14 +27,12 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   }
 
   const summary = await Promise.race([
-    getWishGifts(wish).catch(() => null),
+    getSummary(wish.id).catch(() => null),
     new Promise<null>((r) => setTimeout(() => r(null), 2500)),
   ]);
-  const prices = isFiat(wish.goalCurrency) ? await getSolPrices().catch(() => null) : null;
-  const price = isFiat(wish.goalCurrency) ? (prices?.[wish.goalCurrency] ?? null) : null;
-  const progress = computeProgress(wish, summary?.gifts ?? [], price);
+  const progress = computeProgress(wish, summary?.gifts ?? []);
   const pct = Math.max(0, Math.min(1, progress.goal > 0 ? progress.raised / progress.goal : 0));
-  const money = (v: number) => formatMoney(v, wish.goalCurrency, 'en-US');
+  const money = (v: number) => formatMoney(v, wish.currency, 'ru-RU');
   const cover = (await coverDataUrl(wish.iconUrl)) || (wish.iconUrl.startsWith('https://') ? wish.iconUrl : null);
 
   return new ImageResponse(

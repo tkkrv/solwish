@@ -1,20 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useWallet } from '@solana/wallet-adapter-react';
 import { BellRing, Send } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
-import { fetchJson, humanizeError } from '@/lib/client/errors';
-import { signWalletAuth } from '@/lib/client/wallet-auth';
+import { fetchJson, humanizeError, jsonBody } from '@/lib/client/errors';
+import { useAuth } from '@/components/auth/AuthProvider';
 import { useToast } from '@/components/Toast';
 import Spinner from '@/components/ui/Spinner';
 
-/** Подключение уведомлений в Telegram: подпись кошельком → одноразовая ссылка на бота. */
-export default function TelegramCard({ wallet }: { wallet: string }) {
+/** Подключение уведомлений в Telegram: одноразовая ссылка на бота для вошедшего пользователя. */
+export default function TelegramCard() {
   const { t } = useLanguage();
   const m = t.my;
   const toast = useToast();
-  const { publicKey, signMessage } = useWallet();
+  const { userId, authFetch } = useAuth();
   const [status, setStatus] = useState<{ enabled: boolean; linked: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [botUrl, setBotUrl] = useState<string | null>(null);
@@ -22,14 +21,13 @@ export default function TelegramCard({ wallet }: { wallet: string }) {
 
   useEffect(() => {
     let alive = true;
-    fetch(`/api/telegram/link?wallet=${wallet}`)
-      .then((r) => r.json())
+    fetchJson<{ enabled: boolean; linked: boolean }>('/api/telegram/link', { cache: 'no-store' }, authFetch)
       .then((d) => alive && setStatus({ enabled: !!d.enabled, linked: !!d.linked }))
       .catch(() => alive && setStatus({ enabled: false, linked: false }));
     return () => {
       alive = false;
     };
-  }, [wallet, tick]);
+  }, [userId, authFetch, tick]);
 
   // Пока пользователь в боте — проверяем, привязался ли чат.
   useEffect(() => {
@@ -39,15 +37,9 @@ export default function TelegramCard({ wallet }: { wallet: string }) {
   }, [botUrl, status?.linked]);
 
   const run = async (action: 'link' | 'unlink') => {
-    if (!publicKey || !signMessage) return;
     setBusy(true);
     try {
-      const auth = await signWalletAuth({ action: 'link-telegram', target: action, publicKey, signMessage });
-      const res = await fetchJson<{ url?: string }>('/api/telegram/link', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ auth, action }),
-      });
+      const res = await fetchJson<{ url?: string }>('/api/telegram/link', { method: 'POST', ...jsonBody({ action }) }, authFetch);
       if (action === 'link' && res.url) {
         setBotUrl(res.url);
         window.open(res.url, '_blank', 'noopener,noreferrer');
@@ -89,7 +81,7 @@ export default function TelegramCard({ wallet }: { wallet: string }) {
           <>
             <button
               type="button"
-              disabled={busy || !signMessage}
+              disabled={busy}
               onClick={() => run('link')}
               className="btn-secondary w-full"
             >

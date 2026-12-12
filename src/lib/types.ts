@@ -1,88 +1,90 @@
-export const CURRENCIES = ['SOL', 'USD', 'KZT', 'RUB', 'EUR'] as const;
+export const CURRENCIES = ['KZT', 'RUB', 'USD', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
-export type FiatCurrency = Exclude<Currency, 'SOL'>;
 
 export interface WishItem {
   id: string;
   title: string;
-  /** Цель в валюте вишлиста (goalCurrency). */
+  /** Цена / цель в валюте вишлиста. */
   goal: number;
+  /** Ссылка на товар (Kaspi Магазин, Wildberries, Ozon…), необязательно. */
+  url?: string;
+}
+
+/** Куда друзья переводят деньги. Всё необязательно, но хотя бы одно поле должно быть. */
+export interface Payout {
+  kaspi?: string;
+  card?: string;
+  holder?: string;
+  note?: string;
 }
 
 export interface Wish {
   id: string;
   title: string;
   description: string;
-  /** Цель в SOL. Для фиатных вишлистов — по курсу на момент создания (для Blink и совместимости). */
-  amountSol: number;
-  recipientWallet: string;
   /** Путь к пресету (/covers/*.jpg) или https-ссылка. */
   iconUrl: string;
   /** Для кого сбор (имя получателя). */
   creatorName: string;
   createdAt: string | null;
-  /** Кошелёк создателя, подтверждённый подписью (может управлять вишлистом). */
-  creatorWallet: string | null;
   /** YYYY-MM-DD */
   eventDate: string | null;
-  goalCurrency: Currency;
-  /** Цель в фиате (если goalCurrency ≠ SOL). */
-  goalFiat: number | null;
+  currency: Currency;
+  /** Цель в валюте вишлиста. */
+  goal: number;
   items: WishItem[];
   closed: boolean;
+  payout: Payout;
 }
 
-export interface Gift {
-  signature: string;
+/** Вишлист с данными владельца — только для сервера и страниц управления. */
+export interface OwnedWish extends Wish {
+  ownerId: string | null;
+}
+
+export type ContributionStatus = 'pending' | 'confirmed' | 'rejected';
+
+/** Подарок-перевод: «Я перевёл» + открытка. */
+export interface Contribution {
+  id: string;
+  wishId: string;
+  itemId: string | null;
+  amount: number;
+  currency: Currency;
   from: string;
   msg: string;
-  amountSol: number;
-  sender: string;
-  blockTime: number | null;
   anonymous: boolean;
-  /** id желания из списка (если подарок на конкретный пункт). */
-  itemId: string | null;
-  /** Сумма в валюте вишлиста на момент подарка (из memo), если записана. */
-  fiat: number | null;
+  status: ContributionStatus;
+  createdAt: string;
   /** Текст скрыт модерацией (грубые слова или ссылки). */
   hidden?: boolean;
-  /** Премиум-оформление открытки (только если оплачено в той же транзакции). */
-  style?: string | null;
 }
 
-export interface GiftsSummary {
-  gifts: Gift[];
-  totalSol: number;
+/** Публичная сводка: подтверждённые подарки + число ожидающих подтверждения. */
+export interface ContributionsSummary {
+  gifts: Contribution[];
+  total: number;
   count: number;
+  pending: number;
+}
+
+/** Бронь подарка из списка. Имя видно всем, токен — только тому, кто бронировал. */
+export interface Reservation {
+  itemId: string;
+  name: string;
+  createdAt: string;
 }
 
 export interface GreetingCard {
-  signature: string;
-  kind: 'wish' | 'link';
-  wishId: string | null;
+  id: string;
+  wishId: string;
+  wishTitle: string;
+  recipient: string;
   from: string;
   msg: string;
   anonymous: boolean;
-  amountSol: number;
-  sender: string;
-  recipient: string;
-  blockTime: number | null;
+  amount: number;
+  currency: Currency;
+  createdAt: string;
   hidden?: boolean;
-  style?: string | null;
-}
-
-export interface ThankYou {
-  signature: string;
-  msg: string;
-  blockTime: number | null;
-}
-
-export interface SentGift {
-  signature: string;
-  wishId: string | null;
-  kind: 'wish' | 'link';
-  msg: string;
-  amountSol: number;
-  recipient: string;
-  blockTime: number | null;
 }

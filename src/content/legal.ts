@@ -1,9 +1,9 @@
 /**
- * Тексты «Условия использования» и «Политика конфиденциальности» для беты.
- * Это рабочий черновик, а не юридическая консультация: перед запуском на реальные деньги
+ * Тексты «Условия использования» и «Политика конфиденциальности».
+ * Это рабочий черновик, а не юридическая консультация: перед публичным запуском
  * его стоит показать юристу и вписать данные владельца сервиса.
  */
-export const LEGAL_UPDATED = '2026-10-19';
+export const LEGAL_UPDATED = '2026-12-12';
 
 type Section = { h: string; p: string };
 type Doc = { terms: Section[]; privacy: Section[] };
@@ -12,53 +12,57 @@ const ru: Doc = {
   terms: [
     {
       h: 'Что такое SolWish',
-      p: 'SolWish — сервис для создания вишлистов и отправки подарков в SOL с открыткой в блокчейне Solana. Сейчас сервис работает в тестовой сети Devnet: реальные деньги не используются.',
+      p: 'SolWish — сервис для создания вишлистов. Владелец вишлиста делится ссылкой, а друзья бронируют подарки или переводят деньги напрямую владельцу и оставляют открытки.',
     },
     {
-      h: 'Мы не храним ваши деньги',
-      p: 'Переводы идут напрямую из кошелька дарителя на кошелёк получателя. У SolWish нет доступа к вашим ключам и средствам. Транзакции в блокчейне необратимы — проверяйте адрес и сумму перед подписью.',
+      h: 'Мы не принимаем и не храним деньги',
+      p: 'SolWish не является платёжным сервисом. Переводы делаются вне SolWish — в банковском приложении дарителя на реквизиты, которые указал владелец вишлиста. Отметка «Я перевёл(а)» — это сообщение дарителя, а не подтверждение платежа. Мы не проверяем переводы и не отвечаем за них; вопросы по переводу решаются между дарителем, получателем и их банками.',
     },
     {
-      h: 'Открытки публичны и вечны',
-      p: 'Имя дарителя и текст открытки записываются в блокчейн и видны всем; удалить их невозможно. Не указывайте в открытках телефоны, адреса и другие личные данные.',
+      h: 'Реквизиты и ответственность владельца',
+      p: 'Владелец сам указывает реквизиты и отвечает за их правильность. Реквизиты видны всем, у кого есть ссылка на вишлист, — делитесь ей только со знакомыми. Указывать чужие реквизиты и собирать деньги обманом запрещено.',
+    },
+    {
+      h: 'Открытки и брони',
+      p: 'Открытки показываются на странице вишлиста после подтверждения получателем. Имя в брони «Я дарю это» видно всем, у кого есть ссылка. Не указывайте в открытках телефоны, адреса и другие личные данные.',
     },
     {
       h: 'Правила контента',
-      p: 'Запрещены оскорбления, угрозы, мошенничество и ссылки на сторонние сайты. Мы скрываем такие тексты на сайте и можем удалить вишлист, нарушающий правила.',
+      p: 'Запрещены оскорбления, угрозы, мошенничество и ссылки на сторонние сайты в открытках. Мы скрываем такие тексты и можем удалить вишлист, нарушающий правила.',
     },
     {
-      h: 'Платные опции',
-      p: 'Премиум-оформление открытки оплачивается в той же транзакции, что и подарок, и поступает SolWish. Так как транзакции необратимы, оплата не возвращается. Комиссию сети Solana платит даритель, она уходит сети.',
+      h: 'Аккаунт',
+      p: 'Для создания вишлиста нужен вход по электронной почте. Вы отвечаете за доступ к своей почте. Дарителям аккаунт не нужен.',
     },
     {
-      h: 'Бета-версия',
-      p: 'Сервис предоставляется «как есть» в бета-версии: возможны ошибки и перерывы в работе. Мы постоянно его улучшаем и можем менять функции и эти условия.',
+      h: 'Изменения',
+      p: 'Сервис предоставляется «как есть»: возможны ошибки и перерывы в работе. Мы постоянно его улучшаем и можем менять функции и эти условия.',
     },
   ],
   privacy: [
     {
       h: 'Что мы храним',
-      p: 'Данные вишлиста: название, описание, имя получателя, адрес кошелька, дату события и обложку. Если вы сохранили вишлист в «Мои вишлисты» — адрес кошелька создателя. Если подключили Telegram — идентификатор чата и адрес кошелька. Заявки для бизнеса — имя, контакт и текст заявки.',
+      p: 'Аккаунт: адрес электронной почты. Вишлист: название, описание, имя получателя, дату события, обложку, список желаний и реквизиты для перевода. Подарки: сумму, имя и текст открытки дарителя. Брони: имя. Если подключён Telegram — идентификатор чата. Заявки для бизнеса — имя, контакт и текст заявки.',
     },
     {
-      h: 'Что хранится в блокчейне',
-      p: 'Подарки, открытки и ответы «спасибо» записываются в блокчейн Solana. Это публичные данные, мы их не контролируем и не можем удалить.',
+      h: 'Кто что видит',
+      p: 'Страницу вишлиста, реквизиты, брони и подтверждённые открытки видят все, у кого есть ссылка. Если даритель скрыл имя, его видит только владелец вишлиста — чтобы сверить перевод. Почту владельца не видит никто.',
     },
     {
       h: 'Чего мы не собираем',
-      p: 'Мы не просим email или телефон (кроме заявок для бизнеса), не храним пароли и приватные ключи. Ключ подарка-ссылки хранится только в вашем браузере и в самой ссылке.',
+      p: 'Мы не получаем данные о платежах и банковских счетах дарителей и не храним пароли: вход — по одноразовому коду из письма.',
     },
     {
       h: 'Cookies и браузер',
-      p: 'Cookie запоминает только язык интерфейса. Локальное хранилище браузера используется для списка ваших подарков-ссылок.',
+      p: 'Cookie запоминает язык интерфейса. В браузере хранится сессия входа и токены ваших броней, чтобы вы могли их отменить.',
     },
     {
       h: 'Сторонние сервисы',
-      p: 'Хостинг — Vercel, база данных — Supabase, доступ к сети Solana — RPC-провайдер, уведомления — Telegram (если вы их включили). Если вы пользуетесь AI-помощником открытки, текст запроса отправляется AI-провайдеру для генерации вариантов.',
+      p: 'Хостинг — Vercel, база данных и вход по почте — Supabase, уведомления — Telegram (если вы их включили). Если вы пользуетесь AI-помощником открытки, текст запроса отправляется AI-провайдеру для генерации вариантов.',
     },
     {
       h: 'Как удалить данные',
-      p: 'Вишлист можно удалить в разделе «Управление», Telegram-уведомления — отключить в «Моих вишлистах». По остальным вопросам напишите нам. Данные в блокчейне удалить невозможно.',
+      p: 'Вишлист со всеми открытками можно удалить в разделе «Управление», Telegram-уведомления — отключить в «Моих вишлистах». Чтобы удалить аккаунт, напишите нам.',
     },
   ],
 };
@@ -67,53 +71,57 @@ const en: Doc = {
   terms: [
     {
       h: 'What SolWish is',
-      p: 'SolWish lets you create wishlists and send gifts in SOL with a greeting card stored on the Solana blockchain. The service currently runs on the Devnet test network: no real money is used.',
+      p: 'SolWish lets you create wishlists. The owner shares a link, and friends reserve gifts or transfer money directly to the owner and leave greeting cards.',
     },
     {
-      h: 'We never hold your money',
-      p: 'Transfers go directly from the giver’s wallet to the recipient’s wallet. SolWish has no access to your keys or funds. Blockchain transactions are irreversible — check the address and amount before signing.',
+      h: 'We do not receive or hold money',
+      p: 'SolWish is not a payment service. Transfers happen outside SolWish — in the giver’s banking app, to the details the wishlist owner provided. “I’ve sent it” is a message from the giver, not a payment confirmation. We do not verify or handle transfers; any questions about a transfer are between the giver, the recipient and their banks.',
     },
     {
-      h: 'Cards are public and permanent',
-      p: 'The giver’s name and the card text are written to the blockchain and are visible to everyone; they cannot be deleted. Do not put phone numbers, addresses or other personal data in a card.',
+      h: 'Payment details and the owner’s responsibility',
+      p: 'The owner enters the payment details and is responsible for them. The details are visible to anyone with the wishlist link — share it only with people you know. Using someone else’s details or collecting money by deception is prohibited.',
+    },
+    {
+      h: 'Cards and reservations',
+      p: 'Cards appear on the wishlist page after the recipient confirms the gift. The name in an “I’m gifting this” reservation is visible to anyone with the link. Do not put phone numbers, addresses or other personal data in a card.',
     },
     {
       h: 'Content rules',
-      p: 'Insults, threats, scams and links to other websites are not allowed. We hide such texts on the website and may delete a wishlist that breaks the rules.',
+      p: 'Insults, threats, scams and links to other websites are not allowed in cards. We hide such texts and may delete a wishlist that breaks the rules.',
     },
     {
-      h: 'Paid options',
-      p: 'A premium card design is paid in the same transaction as the gift and goes to SolWish. Because transactions are irreversible, the payment is not refundable. The Solana network fee is paid by the giver and goes to the network.',
+      h: 'Account',
+      p: 'Creating a wishlist requires signing in with email. You are responsible for access to your mailbox. Givers do not need an account.',
     },
     {
-      h: 'Beta version',
-      p: 'The service is provided “as is” as a beta: bugs and interruptions are possible. We keep improving it and may change features and these terms.',
+      h: 'Changes',
+      p: 'The service is provided “as is”: bugs and interruptions are possible. We keep improving it and may change features and these terms.',
     },
   ],
   privacy: [
     {
       h: 'What we store',
-      p: 'Wishlist data: title, description, recipient name, wallet address, event date and cover. If you save a wishlist to “My wishlists” — the creator’s wallet address. If you connect Telegram — the chat id and wallet address. Business requests — name, contact and request text.',
+      p: 'Account: email address. Wishlist: title, description, recipient name, event date, cover, wishes and payment details. Gifts: amount, the giver’s name and card text. Reservations: a name. If you connect Telegram — the chat id. Business requests — name, contact and request text.',
     },
     {
-      h: 'What lives on the blockchain',
-      p: 'Gifts, greeting cards and thank-you replies are written to the Solana blockchain. This is public data that we do not control and cannot delete.',
+      h: 'Who sees what',
+      p: 'The wishlist page, payment details, reservations and confirmed cards are visible to anyone with the link. If a giver hides their name, only the wishlist owner sees it — to match the transfer. Nobody sees the owner’s email.',
     },
     {
       h: 'What we do not collect',
-      p: 'We do not ask for email or phone (except in business requests) and never store passwords or private keys. A gift link key lives only in your browser and in the link itself.',
+      p: 'We do not receive payment or bank account data of givers and never store passwords: you sign in with a one-time code from an email.',
     },
     {
       h: 'Cookies and your browser',
-      p: 'A cookie stores only the interface language. Browser local storage keeps the list of your gift links.',
+      p: 'A cookie stores the interface language. Your browser keeps your sign-in session and the tokens of your reservations so you can cancel them.',
     },
     {
       h: 'Third-party services',
-      p: 'Hosting — Vercel, database — Supabase, Solana network access — an RPC provider, notifications — Telegram (if you turn them on). If you use the AI greeting helper, your request text is sent to an AI provider to generate suggestions.',
+      p: 'Hosting — Vercel, database and email sign-in — Supabase, notifications — Telegram (if you turn them on). If you use the AI greeting helper, your request text is sent to an AI provider to generate suggestions.',
     },
     {
       h: 'Deleting your data',
-      p: 'Delete a wishlist in “Manage” and turn off Telegram notifications in “My wishlists”. For anything else, contact us. Data on the blockchain cannot be deleted.',
+      p: 'Delete a wishlist with all its cards in “Manage” and turn off Telegram notifications in “My wishlists”. To delete your account, contact us.',
     },
   ],
 };

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Demo',
-  description: 'Try SolWish without a wallet: AI greeting helper, moderation and premium card designs.',
+  description: 'See a SolWish wishlist the way friends see it: reservations, the gift flow and the AI greeting helper.',
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

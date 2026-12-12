@@ -2,34 +2,40 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useWallet } from '@solana/wallet-adapter-react';
-import { useWalletModal } from '@solana/wallet-adapter-react-ui';
-import { ArrowRight, CircleAlert, CircleCheck, Download, Gift, ImagePlus, Plus, Trash2, Wallet } from 'lucide-react';
+import { ArrowRight, CircleCheck, Download, Gift, Settings2 } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { fmt } from '@/i18n';
-import { COVER_PRESETS, DEFAULT_COVER } from '@/lib/covers';
+import { DEFAULT_COVER } from '@/lib/covers';
 import { LIMITS } from '@/lib/config';
-import { goalLimits, isValidSolanaAddress } from '@/lib/validation';
-import { fetchJson, humanizeError } from '@/lib/client/errors';
+import { goalLimits } from '@/lib/validation';
+import { ApiError, fetchJson, humanizeError, jsonBody } from '@/lib/client/errors';
 import { celebrate } from '@/lib/client/confetti';
-import { signWalletAuth } from '@/lib/client/wallet-auth';
-import { usePrices } from '@/lib/client/use-prices';
-import { dateLocale } from '@/lib/client/format';
-import { CURRENCY_SYMBOL, formatMoney, isFiat } from '@/lib/money';
+import { CURRENCY_SYMBOL, DEFAULT_CURRENCY } from '@/lib/money';
 import type { Currency, Wish } from '@/lib/types';
 import { useToast } from '@/components/Toast';
+import { useAuth } from '@/components/auth/AuthProvider';
+import AuthGate from '@/components/auth/AuthGate';
 import WishSummary from '@/components/wish/WishSummary';
+import {
+  CoverPicker,
+  CurrencySelect,
+  ItemsEditor,
+  PayoutFields,
+  coverInvalid,
+  draftPayout,
+  emptyItem,
+  itemInvalid,
+  itemsTotal,
+  payoutBody,
+  payoutErrors,
+  type DraftItem,
+} from '@/components/wish/editor';
 import QrCode from '@/components/ui/QrCode';
 import CopyButton from '@/components/ui/CopyButton';
 import ShareRow from '@/components/ui/ShareRow';
 import Spinner from '@/components/ui/Spinner';
 
-type FieldName = 'title' | 'creatorName' | 'goal' | 'recipientWallet' | 'iconUrl' | 'items';
-interface DraftItem {
-  key: number;
-  title: string;
-  goal: string;
-}
+type FieldName = 'title' | 'creatorName' | 'goal' | 'iconUrl' | 'items' | 'payout';
 
 /** Шаблоны: тексты — в словаре (create.tpl), здесь — обложка. */
 const TEMPLATES = [
@@ -42,67 +48,41 @@ type TemplateKey = (typeof TEMPLATES)[number]['key'];
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export default function CreateWishPage() {
-  const { t, locale } = useLanguage();
+function CreateForm() {
+  const { t } = useLanguage();
   const c = t.create;
   const toast = useToast();
-  const { publicKey, signMessage } = useWallet();
-  const { setVisible } = useWalletModal();
+  const { authFetch } = useAuth();
 
   const [title, setTitle] = useState('');
   const [creatorName, setCreatorName] = useState('');
-  // Пока только SOL: фиатные цели отключены (курс с хостинга получался ненадёжно).
-  const currency = 'SOL' as Currency;
-  const [mode, setMode] = useState<'one' | 'many'>('one');
+  const [currency, setCurrency] = useState<Currency>(DEFAULT_CURRENCY);
+  const [mode, setMode] = useState<'one' | 'many'>('many');
   const [goal, setGoal] = useState('');
-  const [items, setItems] = useState<DraftItem[]>([
-    { key: 1, title: '', goal: '' },
-    { key: 2, title: '', goal: '' },
-  ]);
+  const [items, setItems] = useState<DraftItem[]>([emptyItem(), emptyItem()]);
   const [eventDate, setEventDate] = useState('');
-  const [recipient, setRecipient] = useState('');
   const [description, setDescription] = useState('');
   const [cover, setCover] = useState<string>(DEFAULT_COVER);
-  const [customCover, setCustomCover] = useState('');
-  const [useCustom, setUseCustom] = useState(false);
-  const [saveToMy, setSaveToMy] = useState(true);
+  const [payout, setPayout] = useState(draftPayout());
   const [template, setTemplate] = useState<TemplateKey | null>(null);
 
   const [errors, setErrors] = useState<Set<FieldName>>(new Set());
   const [loading, setLoading] = useState(false);
   const [created, setCreated] = useState<Wish | null>(null);
 
-  const prices = usePrices(isFiat(currency));
-  const price = isFiat(currency) ? (prices?.[currency] ?? null) : null;
-  const money = (v: number) => formatMoney(v, currency, dateLocale(locale));
+  const filledItems = items.filter((i) => i.title.trim() || i.goal || i.url.trim());
+  const total = mode === 'many' ? itemsTotal(filledItems) : Number(goal) > 0 ? Number(goal) : 0;
+  const link = useMemo(() => (created && typeof window !== 'undefined' ? `${window.location.origin}/w/${created.id}` : ''), [created]);
 
-  const recipientState = recipient.trim() ? (isValidSolanaAddress(recipient) ? 'ok' : 'bad') : 'empty';
-  const iconUrl = useCustom && customCover.trim() ? customCover.trim() : cover;
-  const filledItems = items.filter((i) => i.title.trim() || i.goal);
-  const total =
-    mode === 'many'
-      ? filledItems.reduce((s, i) => s + (Number(i.goal) > 0 ? Number(i.goal) : 0), 0)
-      : Number(goal) > 0
-        ? Number(goal)
-        : 0;
-  const link = useMemo(
-    () => (created && typeof window !== 'undefined' ? `${window.location.origin}/w/${created.id}` : ''),
-    [created]
-  );
-
-  /** Шаблон заполняет название, историю, обложку и (для списков) названия желаний. Суммы вводит человек. */
   const applyTemplate = (key: TemplateKey) => {
     const tpl = c.tpl[key];
     setTemplate(key);
     setTitle(tpl.title);
     setDescription(tpl.desc);
     setCover(TEMPLATES.find((x) => x.key === key)!.cover);
-    setUseCustom(false);
     if (tpl.items.length) {
       setMode('many');
-      setItems(tpl.items.map((title, i) => ({ key: Date.now() + i, title, goal: '' })));
-    } else {
-      setMode('one');
+      setItems(tpl.items.map((title) => ({ ...emptyItem(), title })));
     }
     setErrors(new Set());
   };
@@ -111,13 +91,11 @@ export default function CreateWishPage() {
     const bad = new Set<FieldName>();
     if (title.trim().length < 2) bad.add('title');
     if (!creatorName.trim()) bad.add('creatorName');
-    const { min, max } = goalLimits(currency);
-    if (mode === 'many') {
-      if (!filledItems.length || filledItems.some((i) => !i.title.trim() || !(Number(i.goal) > 0))) bad.add('items');
-    }
-    if (!(total >= min && total <= max)) bad.add('goal');
-    if (recipientState !== 'ok') bad.add('recipientWallet');
-    if (useCustom && customCover.trim() && !/^https:\/\/\S+$/i.test(customCover.trim())) bad.add('iconUrl');
+    const { min, max } = goalLimits();
+    if (mode === 'many' && (!filledItems.length || filledItems.some(itemInvalid))) bad.add('items');
+    if (!(total >= min && total <= max)) bad.add(mode === 'many' ? 'items' : 'goal');
+    if (coverInvalid(cover)) bad.add('iconUrl');
+    if (payoutErrors(payout).size) bad.add('payout');
     return bad;
   };
 
@@ -126,41 +104,39 @@ export default function CreateWishPage() {
     const bad = validate();
     setErrors(bad);
     if (bad.size) {
-      toast(c.errRequired);
+      toast(bad.has('payout') && bad.size === 1 ? c.errPayout : c.errRequired);
       return;
     }
     setLoading(true);
     try {
-      // Подпись создателя (бесплатно) — чтобы вишлист появился в «Моих вишлистах» и им можно было управлять.
-      const auth =
-        saveToMy && publicKey && signMessage
-          ? await signWalletAuth({ action: 'create-wish', target: 'new', publicKey, signMessage })
-          : undefined;
-      const { wish } = await fetchJson<{ wish: Wish }>('/api/wishes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: title.trim(),
-          creatorName: creatorName.trim(),
-          goalCurrency: currency,
-          goal: mode === 'one' ? Number(goal) : undefined,
-          items:
-            mode === 'many'
-              ? filledItems.map((i) => ({ title: i.title.trim(), goal: Number(i.goal) }))
-              : undefined,
-          recipientWallet: recipient.trim(),
-          description: description.trim(),
-          eventDate: eventDate || null,
-          iconUrl,
-          auth,
-        }),
-      });
+      const { wish } = await fetchJson<{ wish: Wish }>(
+        '/api/wishes',
+        {
+          method: 'POST',
+          ...jsonBody({
+            title: title.trim(),
+            creatorName: creatorName.trim(),
+            currency,
+            goal: mode === 'one' ? Number(goal) : undefined,
+            items:
+              mode === 'many'
+                ? filledItems.map((i) => ({ title: i.title.trim(), goal: Number(i.goal), url: i.url.trim() }))
+                : undefined,
+            description: description.trim(),
+            eventDate: eventDate || null,
+            iconUrl: cover,
+            payout: payoutBody(payout),
+          }),
+        },
+        authFetch
+      );
       setCreated(wish);
       celebrate();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      const msg = (err as Error)?.message || '';
-      toast(/price_unavailable/.test(msg) ? c.errPrice : humanizeError(err, t));
+      const fields = err instanceof ApiError ? err.fields : [];
+      if (fields.some((f) => f.startsWith('payout'))) setErrors(new Set(['payout']));
+      toast(humanizeError(err, t));
     } finally {
       setLoading(false);
     }
@@ -171,21 +147,15 @@ export default function CreateWishPage() {
     setTitle('');
     setCreatorName('');
     setGoal('');
-    setItems([
-      { key: 1, title: '', goal: '' },
-      { key: 2, title: '', goal: '' },
-    ]);
+    setItems([emptyItem(), emptyItem()]);
     setEventDate('');
     setDescription('');
-    setCustomCover('');
-    setUseCustom(false);
     setCover(DEFAULT_COVER);
     setTemplate(null);
     setErrors(new Set());
   };
 
   const err = (f: FieldName) => (errors.has(f) ? 'input-error' : '');
-  const unit = currency === 'SOL' ? 'SOL' : CURRENCY_SYMBOL[currency];
 
   // ---------- Готово ----------
   if (created) {
@@ -215,7 +185,6 @@ export default function CreateWishPage() {
             <span className="flex-1 truncate text-left font-mono text-sm text-ink-2">{link}</span>
             <CopyButton value={link} className="btn-primary px-3 py-2 text-sm" />
           </div>
-          {!created.creatorWallet && <p className="mt-2 text-xs text-warn">{c.saveLinkHint}</p>}
 
           <div className="mt-5">
             <ShareRow url={link} text={fmt(c.shareText, { title: created.title })} />
@@ -226,10 +195,14 @@ export default function CreateWishPage() {
               {c.open}
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <button type="button" onClick={reset} className="btn-ghost flex-1">
-              {c.createAnother}
-            </button>
+            <Link href={`/w/${created.id}/manage`} className="btn-ghost flex-1">
+              <Settings2 className="h-4 w-4" />
+              {c.manage}
+            </Link>
           </div>
+          <button type="button" onClick={reset} className="mt-2 text-sm font-semibold text-ink-3 hover:text-ink">
+            {c.createAnother}
+          </button>
         </div>
       </div>
     );
@@ -301,37 +274,29 @@ export default function CreateWishPage() {
                   {c.fEventDate} <span className="font-normal text-ink-3">· {t.common.optional}</span>
                 </span>
               </label>
-              <input
-                id="eventDate"
-                type="date"
-                min={today()}
-                className="input"
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
-              />
+              <input id="eventDate" type="date" min={today()} className="input" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
               <p className="mt-1 text-xs text-ink-3">{c.fEventDateHint}</p>
             </div>
           </div>
 
-          {/* Цель: валюта, один подарок или список */}
+          {/* Что дарить: список подарков или одна цель, в выбранной валюте */}
           <fieldset className="space-y-3">
             <legend className="field-label">{c.fGoal}</legend>
             <div className="flex flex-wrap items-center gap-2">
               <div role="group" className="flex rounded-xl bg-canvas p-0.5">
-                {(['one', 'many'] as const).map((m) => (
+                {(['many', 'one'] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     aria-pressed={mode === m}
                     onClick={() => setMode(m)}
-                    className={`rounded-[10px] px-3 py-1.5 text-xs font-semibold transition ${
-                      mode === m ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'
-                    }`}
+                    className={`rounded-[10px] px-3 py-1.5 text-xs font-semibold transition ${mode === m ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'}`}
                   >
                     {m === 'one' ? c.modeOne : c.modeMany}
                   </button>
                 ))}
               </div>
+              <CurrencySelect value={currency} onChange={setCurrency} />
             </div>
 
             {mode === 'one' ? (
@@ -342,120 +307,24 @@ export default function CreateWishPage() {
                   type="number"
                   inputMode="decimal"
                   step="any"
-                  min={goalLimits(currency).min}
-                  className={`input pr-16 font-mono ${err('goal')}`}
+                  min={goalLimits().min}
+                  className={`input pr-12 font-mono ${err('goal')}`}
                   value={goal}
-                  placeholder={currency === 'SOL' ? '1.5' : currency === 'KZT' ? '150000' : '300'}
+                  placeholder={currency === 'KZT' ? '150000' : currency === 'RUB' ? '30000' : '300'}
                   onChange={(e) => setGoal(e.target.value)}
                 />
                 <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-ink-3">
-                  {unit}
+                  {CURRENCY_SYMBOL[currency]}
                 </span>
               </div>
             ) : (
-              <div className="space-y-2">
-                {items.map((it, idx) => (
-                  <div key={it.key} className="flex gap-2">
-                    <input
-                      aria-label={`${c.fTitle} ${idx + 1}`}
-                      className={`input flex-1 ${errors.has('items') && !it.title.trim() && it.goal ? 'input-error' : ''}`}
-                      value={it.title}
-                      maxLength={LIMITS.itemTitleMax}
-                      placeholder={c.itemTitlePh}
-                      onChange={(e) =>
-                        setItems((list) => list.map((x) => (x.key === it.key ? { ...x, title: e.target.value } : x)))
-                      }
-                    />
-                    <div className="relative w-36 shrink-0">
-                      <input
-                        aria-label={c.itemGoal}
-                        type="number"
-                        inputMode="decimal"
-                        step="any"
-                        className={`input pr-10 font-mono ${errors.has('items') && it.title.trim() && !(Number(it.goal) > 0) ? 'input-error' : ''}`}
-                        value={it.goal}
-                        placeholder={c.itemGoal}
-                        onChange={(e) =>
-                          setItems((list) => list.map((x) => (x.key === it.key ? { ...x, goal: e.target.value } : x)))
-                        }
-                      />
-                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-3">
-                        {unit}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={c.removeItem}
-                      disabled={items.length <= 1}
-                      onClick={() => setItems((list) => list.filter((x) => x.key !== it.key))}
-                      className="btn-ghost px-2.5"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-                {items.length < LIMITS.itemsMax && (
-                  <button
-                    type="button"
-                    onClick={() => setItems((list) => [...list, { key: Date.now(), title: '', goal: '' }])}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-strong"
-                  >
-                    <Plus className="h-4 w-4" />
-                    {c.addItem}
-                  </button>
-                )}
-                {total > 0 && <p className="text-sm font-semibold">{fmt(c.total, { total: money(total) })}</p>}
-              </div>
+              <ItemsEditor items={items} setItems={setItems} currency={currency} showErrors={errors.has('items')} />
             )}
-            <p className="text-xs text-ink-3">
-              {isFiat(currency) && price && total > 0
-                ? `${fmt(c.fiatHint, { sol: (total / price).toFixed(3) })} · ${c.rateDemo}`
-                : c.fGoalHint}
-            </p>
+            <p className="text-xs text-ink-3">{c.fGoalHint}</p>
           </fieldset>
 
-          <div>
-            <div className="field-label">
-              <label htmlFor="recipient">{c.fRecipient}</label>
-              {publicKey ? (
-                <button
-                  type="button"
-                  onClick={() => setRecipient(publicKey.toBase58())}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-strong"
-                >
-                  <Wallet className="h-3.5 w-3.5" />
-                  {c.useMyWallet}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setVisible(true)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:text-brand-strong"
-                >
-                  <Wallet className="h-3.5 w-3.5" />
-                  {c.connectToFill}
-                </button>
-              )}
-            </div>
-            <input
-              id="recipient"
-              className={`input font-mono text-sm ${recipientState === 'bad' || errors.has('recipientWallet') ? 'input-error' : ''}`}
-              value={recipient}
-              spellCheck={false}
-              autoComplete="off"
-              placeholder={c.fRecipientPh}
-              onChange={(e) => setRecipient(e.target.value)}
-            />
-            {recipientState !== 'empty' && (
-              <p
-                className={`mt-1.5 flex items-center gap-1 text-xs font-semibold ${
-                  recipientState === 'ok' ? 'text-mint' : 'text-danger'
-                }`}
-              >
-                {recipientState === 'ok' ? <CircleCheck className="h-3.5 w-3.5" /> : <CircleAlert className="h-3.5 w-3.5" />}
-                {recipientState === 'ok' ? c.addrOk : c.addrBad}
-              </p>
-            )}
+          <div className="rounded-2xl bg-canvas p-4 sm:p-5">
+            <PayoutFields value={payout} onChange={setPayout} showErrors={errors.has('payout')} />
           </div>
 
           <div>
@@ -478,66 +347,7 @@ export default function CreateWishPage() {
             />
           </div>
 
-          <fieldset>
-            <legend className="field-label">{c.fCover}</legend>
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-8 lg:grid-cols-4 xl:grid-cols-8">
-              {COVER_PRESETS.map((p) => {
-                const active = !useCustom && cover === p.path;
-                return (
-                  <button
-                    key={p.key}
-                    type="button"
-                    aria-label={p.key}
-                    aria-pressed={active}
-                    onClick={() => {
-                      setCover(p.path);
-                      setUseCustom(false);
-                    }}
-                    className={`overflow-hidden rounded-xl border-2 transition ${
-                      active ? 'border-brand ring-4 ring-brand-soft' : 'border-transparent hover:border-line-strong'
-                    }`}
-                  >
-                    <img src={p.path} alt="" className="aspect-square w-full object-cover" />
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => setUseCustom((v) => !v)}
-              className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-2 hover:text-ink"
-            >
-              <ImagePlus className="h-4 w-4" />
-              {c.coverCustom}
-            </button>
-            {useCustom && (
-              <div className="mt-2">
-                <input
-                  type="url"
-                  className={`input ${err('iconUrl')}`}
-                  value={customCover}
-                  placeholder={c.coverCustomPh}
-                  onChange={(e) => setCustomCover(e.target.value)}
-                />
-                <p className="mt-1 text-xs text-ink-3">{c.coverCustomHint}</p>
-              </div>
-            )}
-          </fieldset>
-
-          {publicKey && signMessage && (
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-canvas p-3">
-              <input
-                type="checkbox"
-                checked={saveToMy}
-                onChange={(e) => setSaveToMy(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-brand"
-              />
-              <span>
-                <span className="block text-sm font-semibold">{c.saveToMy}</span>
-                <span className="block text-xs text-ink-3">{c.saveToMyHint}</span>
-              </span>
-            </label>
-          )}
+          <CoverPicker value={cover} onChange={setCover} showError={errors.has('iconUrl')} />
 
           <button type="submit" disabled={loading} className="btn-primary w-full py-3.5 text-base">
             {loading ? <Spinner /> : <Gift className="h-5 w-5" />}
@@ -553,21 +363,40 @@ export default function CreateWishPage() {
           title={title.trim() || c.previewTitle}
           description={description.trim()}
           creatorName={creatorName.trim()}
-          iconUrl={iconUrl}
+          iconUrl={cover}
           currency={currency}
-          goal={total > 0 ? total : currency === 'SOL' ? 1 : 100}
-          progress={null}
-          items={
-            mode === 'many'
-              ? filledItems
-                  .filter((i) => i.title.trim())
-                  .map((i, idx) => ({ id: `i${idx + 1}`, title: i.title.trim(), goal: Number(i.goal) || 0 }))
-              : []
-          }
+          goal={total > 0 ? total : 100_000}
+          raised={0}
+          count={0}
           eventDate={eventDate || null}
-          solPrice={price}
-        />
+        >
+          {mode === 'many' && filledItems.some((i) => i.title.trim()) && (
+            <ul className="space-y-1.5 border-t border-line pt-4 text-sm">
+              {filledItems
+                .filter((i) => i.title.trim())
+                .map((i) => (
+                  <li key={i.key} className="flex justify-between gap-3">
+                    <span className="truncate font-semibold">{i.title}</span>
+                    {Number(i.goal) > 0 && (
+                      <span className="shrink-0 font-mono text-ink-2">
+                        {Number(i.goal).toLocaleString('ru-RU')} {CURRENCY_SYMBOL[currency]}
+                      </span>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </WishSummary>
       </aside>
     </div>
+  );
+}
+
+export default function CreateWishPage() {
+  const { t } = useLanguage();
+  return (
+    <AuthGate prompt={t.auth.gateCreate}>
+      <CreateForm />
+    </AuthGate>
   );
 }

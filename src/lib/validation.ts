@@ -1,28 +1,7 @@
-import { PublicKey } from '@solana/web3.js';
 import { z } from 'zod';
 import { LIMITS } from './config';
 import { COVER_PRESETS } from './covers';
 import { CURRENCIES } from './types';
-import { PREMIUM_STYLES } from './premium';
-
-export function isValidSolanaAddress(value: string): boolean {
-  try {
-    const key = new PublicKey(value.trim());
-    // Отсекаем PDA (адреса вне кривой): у них нет приватного ключа, подарок с них не забрать.
-    return PublicKey.isOnCurve(key.toBytes());
-  } catch {
-    return false;
-  }
-}
-
-export function utf8Bytes(value: string): number {
-  return new TextEncoder().encode(value).length;
-}
-
-export const solanaAddress = z
-  .string()
-  .trim()
-  .refine(isValidSolanaAddress, { message: 'invalid_address' });
 
 const coverUrl = z
   .string()
@@ -43,44 +22,90 @@ const eventDate = z
     return t >= Date.now() - 2 * day && t <= Date.now() + 731 * day;
   }, 'invalid_date');
 
-/** Подпись кошельком (см. lib/auth-message.ts). */
-export const walletAuthSchema = z.object({
-  wallet: solanaAddress,
-  message: z.string().max(600),
-  signature: z.string().max(200),
-});
-export type WalletAuth = z.infer<typeof walletAuthSchema>;
+const optionalUrl = z
+  .string()
+  .trim()
+  .max(LIMITS.urlMax)
+  .refine((v) => v === '' || /^https?:\/\/[^\s]+$/i.test(v), 'invalid_url')
+  .optional()
+  .transform((v) => v || undefined);
 
 const itemSchema = z.object({
   title: z.string().trim().min(1).max(LIMITS.itemTitleMax),
   goal: z.coerce.number().finite().positive(),
+  url: optionalUrl,
 });
 
-export function goalLimits(currency: string) {
-  return currency === 'SOL'
-    ? { min: LIMITS.minGoalSol, max: LIMITS.maxGoalSol }
-    : { min: LIMITS.minGoalFiat, max: LIMITS.maxGoalFiat };
+/** Номер Kaspi: +7 и 10 цифр (пробелы, скобки и дефисы допускаются). */
+export function normalizePhone(v: string): string | null {
+  const digits = v.replace(/\D/g, '');
+  const d = digits.length === 11 && (digits.startsWith('8') || digits.startsWith('7')) ? digits.slice(1) : digits;
+  return d.length === 10 ? `+7 ${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6, 8)} ${d.slice(8)}` : null;
 }
 
-/** Тело запроса на создание вишлиста. */
+/** Номер карты: 16–19 цифр, показываем группами по 4. */
+export function normalizeCard(v: string): string | null {
+  const digits = v.replace(/\D/g, '');
+  return digits.length >= 16 && digits.length <= 19 ? digits.replace(/(\d{4})(?=\d)/g, '$1 ') : null;
+}
+
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => v || undefined);
+
+/** Куда переводить. Хотя бы один способ: Kaspi, карта или текстовая инструкция. */
+export const payoutSchema = z
+  .object({
+    kaspi: text(LIMITS.payoutMax),
+    card: text(LIMITS.payoutMax),
+    holder: text(LIMITS.nameMax * 2),
+    note: text(LIMITS.noteMax),
+  })
+  .transform((p, ctx) => {
+    const out: { kaspi?: string; card?: string; holder?: string; note?: string } = {};
+    if (p.kaspi) {
+      const n = normalizePhone(p.kaspi);
+      if (!n) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['kaspi'], message: 'invalid_phone' });
+      else out.kaspi = n;
+    }
+    if (p.card) {
+      const n = normalizeCard(p.card);
+      if (!n) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['card'], message: 'invalid_card' });
+      else out.card = n;
+    }
+    if (p.holder) out.holder = p.holder;
+    if (p.note) out.note = p.note;
+    if (!out.kaspi && !out.card && !out.note) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['kaspi'], message: 'payout_required' });
+    }
+    return out;
+  });
+
+export function goalLimits() {
+  return { min: LIMITS.minGoal, max: LIMITS.maxGoal };
+}
+
+/** Тело запроса на создание вишлиста (владелец — вошедший пользователь). */
 export const createWishSchema = z
   .object({
     title: z.string().trim().min(2).max(LIMITS.titleMax),
     description: z.string().trim().max(LIMITS.descriptionMax).optional().default(''),
-    goalCurrency: z.enum(CURRENCIES).default('SOL'),
-    /** Цель в валюте goalCurrency. При наличии items игнорируется (цель = сумма пунктов). */
+    currency: z.enum(CURRENCIES).default('KZT'),
+    /** Цель. При наличии items игнорируется (цель = сумма пунктов). */
     goal: z.coerce.number().finite().positive().optional(),
     items: z.array(itemSchema).max(LIMITS.itemsMax).optional(),
-    recipientWallet: solanaAddress,
     iconUrl: coverUrl.optional(),
     creatorName: z.string().trim().min(1).max(LIMITS.nameMax),
     eventDate: eventDate.optional().nullable(),
-    /** Необязательно: подтверждение, что создатель владеет кошельком (для «Моих вишлистов»). */
-    auth: walletAuthSchema.optional(),
+    payout: payoutSchema,
   })
   .superRefine((v, ctx) => {
     const total = v.items?.length ? v.items.reduce((s, i) => s + i.goal, 0) : v.goal;
-    const { min, max } = goalLimits(v.goalCurrency);
+    const { min, max } = goalLimits();
     if (!total || total < min || total > max) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['goal'], message: 'invalid_goal' });
     }
@@ -96,34 +121,34 @@ export const updateWishSchema = z.object({
   iconUrl: coverUrl.optional(),
   eventDate: eventDate.nullable().optional(),
   closed: z.boolean().optional(),
-  /** Новый список желаний (id существующих пунктов сохраняются — на них ссылаются memo подарков). */
+  /** Новый список желаний (id существующих пунктов сохраняются — на них ссылаются подарки и брони). */
   items: z
-    .array(itemSchema.extend({ id: z.string().regex(/^i\d{1,2}$/).optional() }))
+    .array(itemSchema.extend({ id: z.string().regex(/^i\d{1,3}$/).optional() }))
     .max(LIMITS.itemsMax)
     .optional(),
-  /** Новая цель для вишлиста без списка (в его валюте). */
+  /** Новая цель для вишлиста без списка. */
   goal: z.coerce.number().finite().positive().optional(),
+  payout: payoutSchema.optional(),
 });
 export type UpdateWishInput = z.infer<typeof updateWishSchema>;
 
-/** Параметры подарка (из формы или Blink-клиента). */
-export const giftParamsSchema = z.object({
-  amount: z.coerce.number().finite().min(LIMITS.minGiftSol).max(LIMITS.maxGiftSol),
-  senderName: z.string().trim().max(LIMITS.nameMax).optional().default(''),
+/** «Я перевёл»: отметка друга о переводе + открытка. */
+export const contributionSchema = z.object({
+  amount: z.coerce.number().finite().min(LIMITS.minGift).max(LIMITS.maxGift),
+  itemId: z
+    .string()
+    .regex(/^i\d{1,3}$/)
+    .nullable()
+    .optional(),
+  from: z.string().trim().max(LIMITS.nameMax).optional().default(''),
   message: z.string().trim().max(LIMITS.messageMax).optional().default(''),
-  item: z
-    .string()
-    .regex(/^i\d{1,2}$/)
-    .optional()
-    .or(z.literal('').transform(() => undefined)),
-  anon: z
-    .string()
-    .optional()
-    .transform((v) => v === '1' || v === 'true'),
-  style: z
-    .enum(PREMIUM_STYLES)
-    .optional()
-    .or(z.literal('').transform(() => undefined)),
+  anonymous: z.boolean().optional().default(false),
+});
+
+export const reservationSchema = z.object({
+  itemId: z.string().regex(/^i\d{1,3}$/),
+  name: z.string().trim().min(1).max(LIMITS.nameMax),
 });
 
 export const wishIdSchema = z.string().regex(/^wish_[A-Za-z0-9_-]{5,32}$/);
+export const uuidSchema = z.string().uuid();

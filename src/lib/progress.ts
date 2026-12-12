@@ -1,41 +1,25 @@
-import type { Gift, Wish } from './types';
-import { wishGoal } from './money';
+import type { Contribution, Wish } from './types';
 
 export interface Progress {
-  /** Собрано в валюте вишлиста. */
+  /** Собрано (подтверждено получателем) в валюте вишлиста. */
   raised: number;
-  raisedSol: number;
   goal: number;
   count: number;
-  /** Собрано по каждому желанию (в валюте вишлиста). */
+  /** Собрано по каждому желанию. */
   perItem: Record<string, number>;
 }
 
-/**
- * Сумма подарка в валюте вишлиста:
- * SOL — как есть; фиат — значение из memo на момент подарка, иначе по текущему курсу,
- * иначе по курсу на момент создания вишлиста (goalFiat / amountSol).
- */
-export function giftValue(gift: Gift, wish: Wish, price: number | null): number {
-  if (wish.goalCurrency === 'SOL') return gift.amountSol;
-  if (gift.fiat != null && gift.fiat > 0) return gift.fiat;
-  const rate = price ?? (wish.goalFiat && wish.amountSol ? wish.goalFiat / wish.amountSol : 0);
-  return gift.amountSol * rate;
-}
-
-export function computeProgress(wish: Wish, gifts: Gift[], price: number | null): Progress {
+export function computeProgress(wish: Wish, gifts: Contribution[]): Progress {
   const perItem: Record<string, number> = {};
   let raised = 0;
-  let raisedSol = 0;
   for (const g of gifts) {
-    const v = giftValue(g, wish, price);
-    raised += v;
-    raisedSol += g.amountSol;
+    if (g.status !== 'confirmed') continue;
+    raised += g.amount;
     if (g.itemId && wish.items.some((i) => i.id === g.itemId)) {
-      perItem[g.itemId] = (perItem[g.itemId] || 0) + v;
+      perItem[g.itemId] = (perItem[g.itemId] || 0) + g.amount;
     }
   }
-  return { raised, raisedSol, goal: wishGoal(wish), count: gifts.length, perItem };
+  return { raised, goal: wish.goal, count: gifts.filter((g) => g.status === 'confirmed').length, perItem };
 }
 
 /** Дней до события (0 = сегодня, отрицательное = прошло). */

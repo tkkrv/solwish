@@ -2,12 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Briefcase, Check, CircleCheck, Clock, Gift, Sparkles } from 'lucide-react';
+import { Briefcase, Check, CircleCheck, Gift, Info, Sparkles } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
-import { fmt } from '@/i18n';
-import { formatSol } from '@/lib/amounts';
-import { PREMIUM_ENABLED, PREMIUM_PRICE_SOL, PREMIUM_STYLES, STYLE_CLASSES } from '@/lib/premium';
-import { fetchJson, humanizeError } from '@/lib/client/errors';
+import { fetchJson, humanizeError, jsonBody } from '@/lib/client/errors';
 import { useToast } from '@/components/Toast';
 import Spinner from '@/components/ui/Spinner';
 
@@ -37,7 +34,7 @@ function Plan({
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand">
           <Icon className="h-5 w-5" />
         </div>
-        {badge && <span className="chip border-mint/30 bg-mint-soft text-mint">{badge}</span>}
+        {badge && <span className="chip border-brand/30 bg-brand-soft text-brand">{badge}</span>}
       </div>
       <h2 className="mt-4 text-xl font-extrabold">{title}</h2>
       <p className="mt-1 text-lg font-bold text-brand">{price}</p>
@@ -61,7 +58,6 @@ export default function PricingPage() {
   const [form, setForm] = useState({ name: '', company: '', contact: '', kind: 'corporate' as Kind, message: '', website: '' });
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
-  const price = formatSol(PREMIUM_PRICE_SOL);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,11 +67,7 @@ export default function PricingPage() {
     }
     setBusy(true);
     try {
-      await fetchJson('/api/leads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, locale }),
-      });
+      await fetchJson('/api/leads', { method: 'POST', ...jsonBody({ ...form, locale }) });
       setSent(true);
     } catch (err) {
       toast(humanizeError(err, t));
@@ -100,20 +92,11 @@ export default function PricingPage() {
         <Plan
           icon={Sparkles}
           title={p.premiumTitle}
-          price={fmt(p.premiumPrice, { price })}
+          price={p.premiumPrice}
           items={p.premiumItems}
-          badge={PREMIUM_ENABLED ? p.premiumNow : undefined}
+          badge={p.soonBadge}
           accent
-        >
-          <div className="mt-6 grid grid-cols-3 gap-2">
-            {PREMIUM_STYLES.map((st) => (
-              <div key={st} className="text-center text-xs font-semibold text-ink-2">
-                <div className={`mb-1 h-12 rounded-xl ${STYLE_CLASSES[st].swatch}`} />
-                {t.wish.premiumNames[st]}
-              </div>
-            ))}
-          </div>
-        </Plan>
+        />
         <Plan icon={Briefcase} title={p.bizTitle} price={p.bizPrice} items={p.bizItems}>
           <a href="#business" className="btn-primary mt-6">
             {p.bizCta}
@@ -121,23 +104,10 @@ export default function PricingPage() {
         </Plan>
       </div>
 
-      {/* Одна полоса: «Скоро» и примечание о комиссии сети, без пустой карточки. */}
-      <div className="card mt-6 flex flex-col gap-4 p-6 md:flex-row md:items-start md:gap-10">
-        <div className="md:w-1/2">
-          <p className="flex items-center gap-2 font-bold">
-            <Clock className="h-4 w-4 text-brand" />
-            {p.soonTitle}
-          </p>
-          <ul className="mt-3 space-y-2 text-sm text-ink-2">
-            {p.soonItems.map((it) => (
-              <li key={it}>· {it}</li>
-            ))}
-          </ul>
-        </div>
-        <p className="border-t border-line pt-4 text-sm text-ink-3 md:w-1/2 md:border-l md:border-t-0 md:pl-10 md:pt-0">
-          {p.note}
-        </p>
-      </div>
+      <p className="card mt-6 flex items-start gap-2 p-5 text-sm text-ink-2">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+        {p.note}
+      </p>
 
       <section id="business" className="mt-14 scroll-mt-24">
         <div className="card mx-auto max-w-2xl p-6 sm:p-8">
